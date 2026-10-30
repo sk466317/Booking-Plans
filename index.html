@@ -1921,11 +1921,30 @@
                     </svg>
                     Download Excel
                 </button>
-                <button class="btn-action" id="btnWhatsappSelected" onclick="shareSelectedBookingsWhatsApp()" style="background: #25D366; border-color: #128C7E; font-weight: 800; display: none;" title="Share Selected Bookings on WhatsApp">
+                <button class="btn-action" onclick="openPlanningModal()" style="background: linear-gradient(180deg, #0f766e 0%, #115e59 100%); border-top: 2px solid #5eead4; border-left: 2px solid #5eead4; border-right: 2px solid #0f172a; border-bottom: 2px solid #0f172a;" title="Generate Planning WhatsApp Report">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                        <polyline points="10 9 9 9 8 9"></polyline>
+                    </svg>
+                    Planning Report
+                </button>
+                <button class="btn-action" id="btnPlanningSelected" onclick="shareSelectedPlanningWhatsApp()" style="background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%); border-top: 2px solid #7dd3fc; border-left: 2px solid #7dd3fc; border-right: 2px solid #0f172a; border-bottom: 2px solid #0f172a; font-weight: 800; display: none;" title="Share Selected Bookings Planning on WhatsApp">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    Planning Msg (0)
+                </button>
+                <button class="btn-action" id="btnWhatsappSelected" onclick="shareSelectedBookingsWhatsApp()" style="background: #25D366; border-color: #128C7E; font-weight: 800; display: none;" title="Share Selected Bookings Dispatch on WhatsApp">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zm.01 1.67c4.55 0 8.24 3.7 8.24 8.24 0 2.2-.86 4.28-2.42 5.84-1.56 1.56-3.64 2.41-5.83 2.41-1.45 0-2.88-.39-4.13-1.12l-.3-.18-3.07.81.82-2.99-.2-.31a8.16 8.16 0 0 1-1.25-4.46c0-4.54 3.69-8.24 8.24-8.24z"/>
                     </svg>
-                    WhatsApp (0)
+                    Dispatch Msg (0)
                 </button>
                 <button class="btn-action" onclick="fetchLiveData()" title="Refresh">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -2096,9 +2115,20 @@
                                 <span class="crosscheck-val msg-val" id="prevMsgParty">-</span>
                             </div>
                         </div>
-                        <div class="preview-item">
-                            <span class="preview-lbl">Booking No:</span>
-                            <span class="preview-val" id="prevBooking" style="color:#0d47a1;">-</span>
+                        <div class="preview-item" style="position: relative;">
+                            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:2px;">
+                                <span class="preview-lbl">Booking No:</span>
+                                <button type="button" class="btn-crosscheck-select" onclick="toggleBookingPicker(0, event)" title="Choose / Correct Booking from Data">Choose ▾</button>
+                            </div>
+                            <span class="preview-val" id="prevBooking" style="color:#0d47a1; font-weight:800;">-</span>
+                            <div class="cust-picker-menu" id="bookingPickerMenu_0" style="display: none;">
+                                <div class="cust-picker-header">
+                                    <span>Select Booking from Data:</span>
+                                    <span class="cust-picker-close" onclick="closeBookingPicker(0)">&times;</span>
+                                </div>
+                                <input type="text" class="cust-picker-search" placeholder="Search booking or customer..." oninput="filterBookingPickerList(0, this.value)">
+                                <div class="cust-picker-list" id="bookingPickerList_0"></div>
+                            </div>
                         </div>
                         <div class="preview-item">
                             <span class="preview-lbl">Container No:</span>
@@ -2146,7 +2176,44 @@
         </div>
     </div>
 
-    <!-- BOOKING DETAILS MODAL -->
+<!-- PLANNING REPORT MODAL -->
+    <div class="modal-overlay" id="planningModal">
+        <div class="modal-card" style="max-width: 580px;">
+            <div class="modal-header" style="background: linear-gradient(180deg, #0f766e 0%, #115e59 100%);">
+                <div class="modal-title" style="color:white; display:flex; align-items:center; gap:8px;">
+                    📋 WhatsApp Planning Message
+                </div>
+                <button class="modal-close-btn" onclick="closePlanningModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="padding:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <label style="font-size:0.78rem; font-weight:800; color:#334155;">
+                        Selected Bookings (<span id="planningSelectedCount">0</span>):
+                    </label>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn-crosscheck-select" onclick="toggleAllPlanningBookings(true)">Select All</button>
+                        <button type="button" class="btn-crosscheck-select" onclick="toggleAllPlanningBookings(false)">Clear</button>
+                    </div>
+                </div>
+                <!-- Quick Booking Selector Chips -->
+                <div id="planningBookingChips" style="display:flex; flex-wrap:wrap; gap:6px; max-height:95px; overflow-y:auto; padding:6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:12px;"></div>
+
+                <label style="display:block; font-size:0.78rem; font-weight:800; color:#334155; margin-bottom:4px;">
+                    WhatsApp Message Preview (Editable):
+                </label>
+                <textarea id="planningMsgTextarea" class="dispatch-textarea" style="height:190px; font-family:monospace; font-size:0.8rem; line-height:1.45;"></textarea>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
+                <button class="btn-modal btn-modal-secondary" onclick="closePlanningModal()">Close</button>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn-modal" onclick="copyPlanningMessage()" style="background:#0284c7; color:white; font-weight:700;">📋 Copy Message</button>
+                    <button class="btn-modal" onclick="sendPlanningWhatsApp()" style="background:#25D366; color:white; font-weight:800; border:1.5px solid #128C7E;">📲 Send on WhatsApp</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <!-- BOOKING DETAILS MODAL -->
     <div class="modal-overlay" id="bookingDetailsModal">
         <div class="modal-card">
             <div class="modal-header">
@@ -3007,20 +3074,31 @@
             else if (c20 > 0) { fallbackCnt = `${c20}x20`; fallbackUnits = c20; }
             else { fallbackCnt = '1x40'; fallbackUnits = 1; }
 
-            const lineRegex = /(?:CMA\s*CGM|CMA|MSC\s*LINE|MSC|MSK|MAERSK|ONE\s*OCEAN|ONE|COSCO|HAPAG|HMM|ZIM|EVERGREEN|YANG\s*MING)/i;
+            const lineRegex = /(?:CMA\s*CGM|CMA|MSC\s*LINE|MSC|MAERSK|MSK|SAFMARINE|ONE\s*OCEAN|ONE|COSCO(?:\s*SHIPPING)?|HAPAG(?:\s*LLOYD)?|HMM|HYUNDAI|ZIM|EVERGREEN|YANG\s*MING|YML|OOCL|RCL|KMTC|WAN\s*HAI|WHL|PIL|SAMUDERA|SINOKOR|SITC|TS\s*LINES|TSL|HEUNG-?A|INTERASIA|SEALEAD|EMIRATES(?:\s*SHIPPING)?|CULINES|CU\s*LINES|UNIFEEDER|FEEDTECH|VOLTA|GFS|BLPL|SARJAK|GOLD\s*STAR|GSL)/i;
 
             const allParenBlocks = rem.match(/\(([^)]+)\)/g) || [];
             const bookingBlocks = [];
             const generalRemarks = [];
+            let defaultLine = '-';
+
+            // Check if record or remarks contains an overall shipping line
+            const overallLineMatch = rem.match(lineRegex);
+            if (overallLineMatch) {
+                defaultLine = overallLineMatch[0].toUpperCase();
+            }
 
             allParenBlocks.forEach(block => {
                 const clean = block.replace(/[()]/g, '').trim();
                 const hasCnt = /(?:^|[\s,+/&(\-])(?:(\d+)\s*)?[xX*]\s*(20|40|45)(?=[\s,+&/)\-]|$)/i.test(clean);
-                const hasLine = lineRegex.test(clean);
                 const hasDigits = /\d/.test(clean);
+                const blockLineMatch = clean.match(lineRegex);
 
-                if (hasCnt || hasLine || hasDigits) {
+                if (hasCnt || hasDigits) {
                     bookingBlocks.push(block);
+                } else if (blockLineMatch) {
+                    if (defaultLine === '-') defaultLine = blockLineMatch[0].toUpperCase();
+                    const rest = clean.replace(lineRegex, ' ').replace(/^[+&/,\s\-]+|[+&/,\s\-]+$/g, '').trim();
+                    if (rest) generalRemarks.push(rest);
                 } else if (clean) {
                     generalRemarks.push(clean);
                 }
@@ -3030,11 +3108,12 @@
             let freeText = rem;
             allParenBlocks.forEach(b => { freeText = freeText.replace(b, ' '); });
             freeText = freeText.replace(/[*_#]/g, ' ').trim();
-            if (freeText && !lineRegex.test(freeText)) {
+            if (freeText) {
                 freeText.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).forEach(part => {
                     const cntRes = extractContainerSpecs(part);
-                    if (cntRes.items.length === 0 && !generalRemarks.includes(part) && !/^\d+$/.test(part)) {
-                        generalRemarks.push(part);
+                    const cleanP = part.replace(lineRegex, '').trim();
+                    if (cntRes.items.length === 0 && cleanP && !generalRemarks.includes(cleanP) && !/^\d+$/.test(cleanP)) {
+                        generalRemarks.push(cleanP);
                     }
                 });
             }
@@ -3047,7 +3126,7 @@
                     const parts = clean.split(',').map(p => p.trim()).filter(Boolean);
 
                     let booking = '-';
-                    let line = '-';
+                    let line = defaultLine;
                     const collectedCntItems = [];
                     const blockRemarks = [];
 
@@ -3065,7 +3144,7 @@
 
                         // 2. Extract shipping line if present in this part (e.g. from "1x40 MSC" -> line is MSC)
                         const lineMatch = p.match(lineRegex);
-                        if (lineMatch && line === '-') {
+                        if (lineMatch) {
                             line = lineMatch[0].toUpperCase();
                             p = p.replace(lineMatch[0], ' ').replace(/^[+&/,\s\-]+|[+&/,\s\-]+$/g, '').trim();
                         }
@@ -3077,7 +3156,7 @@
                             booking = p.trim().replace(/[-/,\s]+$/, '');
                             const words = booking.split(/\s+/);
                             if (words.length > 1 && lineRegex.test(words[words.length - 1])) {
-                                if (line === '-') line = words[words.length - 1].toUpperCase();
+                                if (line === '-' || line === defaultLine) line = words[words.length - 1].toUpperCase();
                                 booking = words.slice(0, words.length - 1).join(' ').trim();
                             }
                             return;
@@ -3112,8 +3191,11 @@
                         }
                     }
 
-                    // Combine block remarks with general remarks
-                    const combinedRemarks = [...blockRemarks, ...generalRemarks].filter((v, i, a) => a.indexOf(v) === i);
+                    // Combine block remarks with general remarks, ensuring shipping lines never leak into customer remark
+                    const combinedRemarks = [...blockRemarks, ...generalRemarks]
+                        .map(r => r.replace(lineRegex, '').replace(/^[+&/,\s\-]+|[+&/,\s\-]+$/g, '').trim())
+                        .filter(Boolean)
+                        .filter((v, i, a) => a.indexOf(v) === i);
                     const customerRemark = combinedRemarks.join(', ');
 
                     const cleanB = (booking && booking !== '-') ? booking.replace(/\s+/g, '').toUpperCase() : '';
@@ -3141,7 +3223,7 @@
             } else {
                 // If no booking parenthesis but has single booking or remarks
                 let bookingNo = '-';
-                let line = '-';
+                let line = defaultLine;
                 const collectedCntItems = [];
                 const blockRemarks = [];
 
@@ -3158,7 +3240,7 @@
                         if (!p) return;
 
                         const lineMatch = p.match(lineRegex);
-                        if (lineMatch && line === '-') {
+                        if (lineMatch) {
                             line = lineMatch[0].toUpperCase();
                             p = p.replace(lineMatch[0], ' ').replace(/^[+&/,\s\-]+|[+&/,\s\-]+$/g, '').trim();
                         }
@@ -3191,7 +3273,10 @@
                     totalUnits = fallbackUnits;
                 }
 
-                const combinedRemarks = [...blockRemarks, ...generalRemarks].filter((v, i, a) => a.indexOf(v) === i);
+                const combinedRemarks = [...blockRemarks, ...generalRemarks]
+                    .map(r => r.replace(lineRegex, '').replace(/^[+&/,\s\-]+|[+&/,\s\-]+$/g, '').trim())
+                    .filter(Boolean)
+                    .filter((v, i, a) => a.indexOf(v) === i);
                 const customerRemark = combinedRemarks.join(', ');
 
                 const cleanB = (bookingNo && bookingNo !== '-') ? bookingNo.replace(/\s+/g, '').toUpperCase() : '';
@@ -4271,7 +4356,19 @@
                                 </div>
                             </div>
                             <div class="multi-card-grid">
-                                <div><strong>Booking:</strong> <span style="color:#0d47a1; font-weight:700;">${escapeHtml(p.bookingNo || 'Missing')}</span></div>
+                                <div style="position: relative;">
+                                    <strong>Booking:</strong> 
+                                    <span id="multiBookingVal_${idx}" style="color:#0d47a1; font-weight:700;">${escapeHtml(p.bookingNo || 'Missing')}</span>
+                                    <button type="button" class="btn-crosscheck-select" onclick="toggleBookingPicker(${idx}, event)" style="margin-left:4px;" title="Choose / Correct Booking from Data">Choose ▾</button>
+                                    <div class="cust-picker-menu" id="bookingPickerMenu_${idx}" style="display: none;">
+                                        <div class="cust-picker-header">
+                                            <span>Select Booking from Data:</span>
+                                            <span class="cust-picker-close" onclick="closeBookingPicker(${idx})">&times;</span>
+                                        </div>
+                                        <input type="text" class="cust-picker-search" placeholder="Search booking or customer..." oninput="filterBookingPickerList(${idx}, this.value)">
+                                        <div class="cust-picker-list" id="bookingPickerList_${idx}"></div>
+                                    </div>
+                                </div>
                                 <div><strong>Vehicle:</strong> ${escapeHtml(p.vehicleNo || '-')}</div>
                                 <div><strong>Driver:</strong> ${escapeHtml(p.driverName || '-')}</div>
                                 <div><strong>Mobile:</strong> ${escapeHtml(p.mobileNo || '-')}</div>
@@ -4472,9 +4569,179 @@
             updateDispatchSaveBtn();
         }
 
-        // Close customer pickers when clicking outside
+        // ==========================================
+        //  BOOKING PICKER & CORRECTION LOGIC
+        // ==========================================
+        function toggleBookingPicker(idx, event) {
+            if (event) event.stopPropagation();
+            document.querySelectorAll('.cust-picker-menu').forEach((m) => {
+                if (m.id !== `bookingPickerMenu_${idx}`) m.style.display = 'none';
+            });
+            const menu = document.getElementById(`bookingPickerMenu_${idx}`);
+            if (!menu) return;
+            if (menu.style.display === 'block') {
+                menu.style.display = 'none';
+            } else {
+                renderBookingPickerList(idx, '');
+                menu.style.display = 'block';
+                const searchInput = menu.querySelector('.cust-picker-search');
+                if (searchInput) {
+                    searchInput.value = '';
+                    setTimeout(() => searchInput.focus(), 60);
+                }
+            }
+        }
+
+        function closeBookingPicker(idx) {
+            const menu = document.getElementById(`bookingPickerMenu_${idx}`);
+            if (menu) menu.style.display = 'none';
+        }
+
+        function filterBookingPickerList(idx, val) {
+            renderBookingPickerList(idx, val);
+        }
+
+        function renderBookingPickerList(idx, filterText) {
+            const listElem = document.getElementById(`bookingPickerList_${idx}`);
+            if (!listElem) return;
+
+            const query = (filterText || '').trim().toLowerCase();
+
+            // Collect distinct bookings from allParsedRows
+            const uniqueMap = new Map();
+            allParsedRows.forEach(r => {
+                const b = (r.booking || '').trim().toUpperCase();
+                if (b && b !== '-') {
+                    if (!uniqueMap.has(b)) {
+                        uniqueMap.set(b, r);
+                    }
+                }
+            });
+
+            const allBookings = Array.from(uniqueMap.values());
+            const matched = allBookings.filter(r => {
+                if (!query) return true;
+                const b = (r.booking || '').toLowerCase();
+                const c = (r.customer || '').toLowerCase();
+                const l = (r.location || '').toLowerCase();
+                const line = (r.line || '').toLowerCase();
+                return b.includes(query) || c.includes(query) || l.includes(query) || line.includes(query);
+            });
+
+            let html = '';
+
+            // Allow typing a custom booking if searched query has characters
+            if (query && !uniqueMap.has(query.toUpperCase())) {
+                html += `
+                    <div class="cust-picker-item" onclick="applyBookingSelection(${idx}, '${escapeHtml(query.toUpperCase())}', '', event)" style="background:#eff6ff;">
+                        <div class="cust-picker-name" style="color:#2563eb;">➕ Set Custom Booking: <strong>${escapeHtml(query.toUpperCase())}</strong></div>
+                        <div class="cust-picker-sub">Use this custom booking number</div>
+                    </div>
+                `;
+            }
+
+            if (matched.length === 0 && !query) {
+                listElem.innerHTML = `<div style="padding:8px; font-size:0.75rem; color:#94a3b8; text-align:center;">No bookings found in data</div>`;
+                return;
+            }
+
+            matched.forEach(r => {
+                const lineTag = (r.line && r.line !== '-') ? ` <span style="background:#dcfce7; color:#15803d; padding:1px 5px; border-radius:3px; font-weight:700; font-size:0.7rem;">(${escapeHtml(r.line)})</span>` : '';
+                const custRemark = r.customerRemark ? ` (${escapeHtml(r.customerRemark)})` : '';
+                html += `
+                    <div class="cust-picker-item" onclick="applyBookingSelection(${idx}, '${escapeHtml(r.booking)}', '${escapeHtml(r.rowKey)}', event)">
+                        <div class="cust-picker-name">
+                            <span style="color:#0d47a1; font-weight:800;">${escapeHtml(r.booking)}</span>${lineTag}
+                        </div>
+                        <div class="cust-picker-sub">
+                            🏢 ${escapeHtml(r.customer)}${custRemark} • 📍 ${escapeHtml(r.location || '-')} • 📦 ${escapeHtml(r.cnt || '1x40')}
+                        </div>
+                    </div>
+                `;
+            });
+
+            listElem.innerHTML = html;
+        }
+
+        function applyBookingSelection(idx, chosenBooking, rowKey, event) {
+            if (event) event.stopPropagation();
+            if (!currentParsedDispatchList || !currentParsedDispatchList[idx]) return;
+
+            const p = currentParsedDispatchList[idx];
+            const cleanB = (chosenBooking || '').trim().toUpperCase();
+            p.bookingNo = cleanB;
+            p.manualMappedRowKey = rowKey || '';
+
+            // Find matching row in plan
+            const matchRow = allParsedRows.find(r => (rowKey && r.rowKey === rowKey) || (r.booking || '').trim().toUpperCase() === cleanB);
+            if (matchRow) {
+                p.manualCustomer = matchRow.customer;
+                if (matchRow.line && matchRow.line !== '-') p.shippingLine = matchRow.line;
+            }
+
+            closeBookingPicker(idx);
+
+            // Single View updates
+            if (currentParsedDispatchList.length === 1) {
+                const prevBookingElem = document.getElementById('prevBooking');
+                if (prevBookingElem) {
+                    prevBookingElem.innerHTML = `<span style="color:#0d47a1; font-weight:800;">${escapeHtml(cleanB)}</span> <span class="badge-manual-map">✅ Selected</span>`;
+                }
+
+                const prevPlanCustomer = document.getElementById('prevPlanCustomer');
+                if (prevPlanCustomer) {
+                    prevPlanCustomer.innerHTML = p.manualCustomer ? `<span style="color:#0d47a1; font-weight:800;">${escapeHtml(p.manualCustomer)}</span> <span class="badge-manual-map">✅ Mapped</span>` : `-`;
+                }
+
+                const existingContainers = (cleanB && dispatchData[cleanB] && Array.isArray(dispatchData[cleanB].containers)) ? dispatchData[cleanB].containers : [];
+                const existing = existingContainers.length;
+                const maxAllowed = getBookingTotalCapacity(cleanB, p.manualMappedRowKey);
+
+                const matchBadge = document.getElementById('previewMatchBadge');
+                if (matchBadge) {
+                    if (existing >= maxAllowed) {
+                        matchBadge.textContent = `⚠️ Capacity Full: Booking me already ${existing}/${maxAllowed} containers map hain!`;
+                        matchBadge.style.background = '#fee2e2';
+                        matchBadge.style.color = '#dc2626';
+                    } else if (p.manualCustomer) {
+                        matchBadge.textContent = `✅ MATCHED: ${p.manualCustomer} (Dispatched: ${existing + 1}/${maxAllowed})`;
+                        matchBadge.style.background = '#dcfce7';
+                        matchBadge.style.color = '#15803d';
+                    } else {
+                        matchBadge.textContent = `✅ Booking ${cleanB} Selected`;
+                        matchBadge.style.background = '#dcfce7';
+                        matchBadge.style.color = '#15803d';
+                    }
+                }
+            } else {
+                // Multi View updates
+                const bValElem = document.getElementById(`multiBookingVal_${idx}`);
+                if (bValElem) {
+                    bValElem.innerHTML = `<span style="color:#0d47a1; font-weight:800;">${escapeHtml(cleanB)}</span> <span class="badge-manual-map">✅ Selected</span>`;
+                }
+                const planCustVal = document.getElementById(`planCustVal_${idx}`);
+                if (planCustVal && p.manualCustomer) {
+                    planCustVal.innerHTML = `<span style="color:#0d47a1; font-weight:800;">${escapeHtml(p.manualCustomer)}</span> <span class="badge-manual-map">✅ Mapped</span>`;
+                }
+                const cardElem = document.getElementById(`multiCard_${idx}`);
+                if (cardElem) {
+                    const badgeElem = cardElem.querySelector('.multi-match-badge');
+                    if (badgeElem) {
+                        badgeElem.className = 'multi-match-badge';
+                        badgeElem.style.background = '#dcfce7';
+                        badgeElem.style.color = '#15803d';
+                        badgeElem.textContent = p.manualCustomer ? `✅ Matched: ${p.manualCustomer}` : `✅ Booking: ${cleanB}`;
+                    }
+                }
+            }
+
+            updateDispatchSaveBtn();
+            showToast(`✅ Booking set to ${cleanB}`);
+        }
+
+        // Close customer and booking pickers when clicking outside
         document.addEventListener('click', (e) => {
-            if (!e.target.closest('.crosscheck-col')) {
+            if (!e.target.closest('.cust-picker-menu') && !e.target.closest('.btn-crosscheck-select')) {
                 document.querySelectorAll('.cust-picker-menu').forEach(m => m.style.display = 'none');
             }
         });
@@ -4945,6 +5212,25 @@
 
         function updateWhatsAppSelectionUI() {
             const count = selectedBookings.size;
+
+            const pBtn = document.getElementById('btnPlanningSelected');
+            if (pBtn) {
+                if (count > 0) {
+                    pBtn.style.display = 'inline-flex';
+                    pBtn.innerHTML = `
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                        </svg>
+                        Planning Msg (${count})
+                    `;
+                } else {
+                    pBtn.style.display = 'none';
+                }
+            }
+
             const btn = document.getElementById('btnWhatsappSelected');
             if (btn) {
                 if (count > 0) {
@@ -4953,7 +5239,7 @@
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2zm.01 1.67c4.55 0 8.24 3.7 8.24 8.24 0 2.2-.86 4.28-2.42 5.84-1.56 1.56-3.64 2.41-5.83 2.41-1.45 0-2.88-.39-4.13-1.12l-.3-.18-3.07.81.82-2.99-.2-.31a8.16 8.16 0 0 1-1.25-4.46c0-4.54 3.69-8.24 8.24-8.24zm4.52 11.66c-.25-.13-1.47-.72-1.7-.81-.23-.08-.39-.13-.56.13-.17.25-.65.81-.79.98-.15.17-.3.19-.55.06-.25-.13-1.07-.39-2.03-1.25-.75-.67-1.26-1.5-1.41-1.75-.15-.25-.02-.39.11-.51.11-.11.25-.29.38-.44.13-.15.17-.25.25-.42.08-.17.04-.32-.02-.44-.06-.13-.56-1.35-.77-1.85-.2-.49-.41-.42-.56-.43l-.48-.01c-.17 0-.44.06-.67.32-.23.25-.88.86-.88 2.1 0 1.24.9 2.44 1.03 2.61.13.17 1.77 2.7 4.29 3.79.6.26 1.07.41 1.44.53.61.19 1.16.17 1.6.1.49-.07 1.47-.6 1.68-1.18.21-.58.21-1.08.15-1.18-.06-.11-.22-.17-.47-.3z"/>
                         </svg>
-                        WhatsApp (${count})
+                        Dispatch Msg (${count})
                     `;
                 } else {
                     btn.style.display = 'none';
@@ -5108,6 +5394,164 @@
             const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(fullMsg)}`;
             window.open(url, '_blank');
             showToast(`✅ WhatsApp msg ready (${selectedBookings.size} bookings)`);
+        }
+
+        // ==========================================
+        //  PLANNING REPORT (WHATSAPP)
+        // ==========================================
+        function buildWhatsAppPlanningReport(bookingList) {
+            const list = (bookingList && bookingList.length > 0) ? bookingList : Array.from(selectedBookings);
+            if (!list || list.length === 0) return '';
+            const blocks = [];
+
+            list.forEach(bookingNo => {
+                const cleanB = (bookingNo || '').trim().toUpperCase();
+                if (!cleanB || cleanB === '-') return;
+
+                let bRow = allParsedRows.find(r => (r.booking || '').trim().toUpperCase() === cleanB);
+                if (!bRow) {
+                    bRow = allParsedRows.find(r => manualBookingMap[r.rowKey] === cleanB);
+                }
+
+                if (bRow) {
+                    const lineStr = (bRow.line && bRow.line !== '-') ? ` (${bRow.line})` : '';
+                    const bkgNo = `${bRow.booking || cleanB}${lineStr}`;
+                    const cnt = bRow.cnt || '1x40';
+                    const stuffingDate = bRow.displayDate || '-';
+                    const custRemark = bRow.customerRemark ? ` (${bRow.customerRemark})` : '';
+                    const custName = `${bRow.customer || '-'}${custRemark}`;
+                    const loc = bRow.location || '-';
+
+                    blocks.push(`Booking No: ${bkgNo}\nContainers: ${cnt}\nStuffing Date: ${stuffingDate}\nCustomer Name: ${custName}\nLocation: ${loc}`);
+                } else {
+                    blocks.push(`Booking No: ${cleanB}\nContainers: 1x40\nStuffing Date: -\nCustomer Name: -\nLocation: -`);
+                }
+            });
+
+            if (blocks.length === 0) return '';
+
+            let msg = `Dear All, \nPlease note Planning :- \n\n`;
+            msg += blocks.join('\n------------------------------------\n');
+            msg += `\n\nThanks`;
+            return msg;
+        }
+
+        function openPlanningModal() {
+            renderPlanningModalChips();
+            updatePlanningModalMessage();
+            document.getElementById('planningModal').classList.add('active');
+        }
+
+        function closePlanningModal() {
+            document.getElementById('planningModal').classList.remove('active');
+        }
+
+        function renderPlanningModalChips() {
+            const chipsBox = document.getElementById('planningBookingChips');
+            if (!chipsBox) return;
+
+            const visibleBookings = [];
+            const seen = new Set();
+            filteredRows.forEach(r => {
+                const b = (r.booking || '').trim().toUpperCase();
+                if (b && b !== '-' && !seen.has(b)) {
+                    seen.add(b);
+                    visibleBookings.push(r);
+                }
+            });
+
+            if (visibleBookings.length === 0) {
+                chipsBox.innerHTML = `<span style="font-size:0.75rem; color:#94a3b8;">No bookings found in current view.</span>`;
+                return;
+            }
+
+            let html = '';
+            visibleBookings.forEach(r => {
+                const b = r.booking.trim().toUpperCase();
+                const isChecked = selectedBookings.has(b);
+                const lineInfo = (r.line && r.line !== '-') ? ` (${r.line})` : '';
+                html += `
+                    <label style="display:inline-flex; align-items:center; gap:4px; background:${isChecked ? '#e0f2fe' : '#ffffff'}; border:1px solid ${isChecked ? '#0284c7' : '#cbd5e1'}; padding:3px 8px; border-radius:14px; font-size:0.74rem; font-weight:700; cursor:pointer;">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="onPlanningChipToggle('${escapeHtml(b)}', this.checked)">
+                        <span>${escapeHtml(b)}${escapeHtml(lineInfo)}</span>
+                    </label>
+                `;
+            });
+            chipsBox.innerHTML = html;
+        }
+
+        function onPlanningChipToggle(bookingNo, isChecked) {
+            toggleBookingRowSelect(bookingNo, isChecked);
+            renderPlanningModalChips();
+            updatePlanningModalMessage();
+        }
+
+        function toggleAllPlanningBookings(selectAll) {
+            toggleSelectAllBookings(selectAll);
+            renderPlanningModalChips();
+            updatePlanningModalMessage();
+        }
+
+        function updatePlanningModalMessage() {
+            const countElem = document.getElementById('planningSelectedCount');
+            if (countElem) countElem.textContent = selectedBookings.size;
+
+            const textarea = document.getElementById('planningMsgTextarea');
+            if (textarea) {
+                const msg = buildWhatsAppPlanningReport(Array.from(selectedBookings));
+                textarea.value = msg || "Dear All, \nPlease note Planning :- \n\n(Kripya upar di gayi bookings me se select karein)\n\nThanks";
+            }
+        }
+
+        function copyPlanningMessage() {
+            const textarea = document.getElementById('planningMsgTextarea');
+            const txt = textarea ? textarea.value : buildWhatsAppPlanningReport(Array.from(selectedBookings));
+            if (!txt) {
+                showToast("No message content to copy");
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(txt).then(() => {
+                    showToast("📋 Planning message copied!");
+                }).catch(() => {
+                    showToast("Failed to copy to clipboard");
+                });
+            }
+        }
+
+        function sendPlanningWhatsApp() {
+            const textarea = document.getElementById('planningMsgTextarea');
+            const txt = textarea ? textarea.value : buildWhatsAppPlanningReport(Array.from(selectedBookings));
+            if (!txt) {
+                showToast("No bookings selected for Planning");
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(txt).catch(() => {});
+            }
+            const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(txt)}`;
+            window.open(url, '_blank');
+            showToast("📲 WhatsApp opened with Planning message!");
+        }
+
+        function shareSelectedPlanningWhatsApp() {
+            if (selectedBookings.size === 0) {
+                showToast("Kripya kam se kam ek booking select karein!");
+                openPlanningModal();
+                return;
+            }
+            const msg = buildWhatsAppPlanningReport(Array.from(selectedBookings));
+            if (!msg) {
+                showToast("No booking details found");
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(msg).catch(() => {});
+            }
+            const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+            showToast(`📋 Planning message ready (${selectedBookings.size} bookings)`);
+            openPlanningModal();
         }
 
         // ==========================================

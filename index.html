@@ -5784,6 +5784,8 @@
                 if (!matchesDate) return;
                 if (cleanB) handledBookings.add(cleanB);
 
+                const rowAcOf = r.customerRemark || (cleanB ? (allParsedRows.find(p => (p.booking || '').trim().toUpperCase() === cleanB && p.customerRemark)?.customerRemark) : '') || (dRecord?.customerRemark) || '-';
+
                 if (rowContainers.length > 0) {
                     rowContainers.forEach(c => {
                         const coreC = getCoreContainerNo(c.containerNo);
@@ -5838,6 +5840,7 @@
                             sentOn: cMapTime || '-',
                             customerName: finalCust,
                             location: r.location || '-',
+                            acOf: rowAcOf,
                             containers: r.cnt || '-',
                             shippingLine: finalLine,
                             stuffingDate: formatStuffingDate(r.displayDate || r.isoDate),
@@ -5861,6 +5864,7 @@
                         sentOn: '-',
                         customerName: r.customer || '-',
                         location: r.location || '-',
+                        acOf: rowAcOf,
                         containers: r.cnt || '-',
                         shippingLine: r.line || '-',
                         stuffingDate: formatStuffingDate(r.displayDate || r.isoDate),
@@ -5907,13 +5911,17 @@
                                 const cntInfo = parseContainerAndSize(c.containerNo, '1x40');
                                 const cMapTime = formatMapTime(new Date(cTime)).replace(/[()]/g, '');
 
+                                const bMatch = allParsedRows.find(p => (p.booking || '').trim().toUpperCase() === bNo);
+                                const fallbackAcOf = (bMatch && bMatch.customerRemark) || dRecord.customerRemark || '-';
+
                                 excelRows.push({
                                     bookingNo: bNo,
-                                    receivedOn: '-',
+                                    receivedOn: (bMatch && bMatch.receivedOnFormatted) ? bMatch.receivedOnFormatted : '-',
                                     sentOn: cMapTime || '-',
                                     customerName: finalCust,
-                                    location: dRecord.location || '-',
-                                    containers: '1x40',
+                                    location: dRecord.location || (bMatch ? bMatch.location : '-'),
+                                    acOf: fallbackAcOf,
+                                    containers: (bMatch ? bMatch.cnt : '1x40'),
                                     shippingLine: finalLine,
                                     stuffingDate: formatStuffingDate(cIso),
                                     status: (dRecord.containers.length >= 1 ? `Dispatch ${dRecord.containers.length} (All Sent)` : `Dispatch ${dRecord.containers.length}`),
@@ -5970,20 +5978,21 @@
             const fromDate = document.getElementById('excelFromDate').value || 'All';
             const toDate = document.getElementById('excelToDate').value || 'All';
 
-            // Headers matching user requirements exactly:
-            // S.NO, BOOKING NO, RECEIVED ON, SENT ON, CUSTOMER NAME, LOCATION, CONTAINERS, SHIPPING LINE, STUFFING DATE, STATUS,
+            // Headers matching user requirements & format (Image 3):
+            // S.NO, CUSTOMER NAME, LOCATION, A/C of, BOOKING NO, RECEIVED ON, CONTAINERS, SHIPPING LINE, STATUS, SENT ON, STUFFING DATE,
             // CONTAINER NO, SIZE, VEHICLE NO, DRIVER NAME, MOBILE NO, PARTY NAME, LR NO, ROUTE, MAPPING TIME
             const headers = [
                 "S.NO",
-                "BOOKING NO",
-                "RECEIVED ON",
-                "SENT ON",
                 "CUSTOMER NAME",
                 "LOCATION",
+                "A/C of",
+                "BOOKING NO",
+                "RECEIVED ON",
                 "CONTAINERS",
                 "SHIPPING LINE",
-                "STUFFING DATE",
                 "STATUS",
+                "SENT ON",
+                "STUFFING DATE",
                 "CONTAINER NO",
                 "SIZE",
                 "VEHICLE NO",
@@ -5999,15 +6008,16 @@
             rows.forEach((r, idx) => {
                 aoa.push([
                     idx + 1,
-                    r.bookingNo,
-                    r.receivedOn || '-',
-                    r.sentOn || '-',
                     r.customerName,
                     r.location,
+                    r.acOf || '-',
+                    r.bookingNo,
+                    r.receivedOn || '-',
                     r.containers,
                     r.shippingLine,
-                    r.stuffingDate,
                     r.status,
+                    r.sentOn || '-',
+                    r.stuffingDate,
                     r.containerNo,
                     r.containerSize,
                     r.vehicleNo,
@@ -6058,12 +6068,15 @@
                         let align = "left";
                         let isBold = false;
 
-                        // Center alignment for S.No, Received On, Sent On, Containers, Stuffing Date, Status, Size, LR, Map Time
-                        // C: 0=S.No, 1=Booking, 2=Received On, 3=Sent On, 4=Customer, 5=Location, 6=Containers, 7=Shipping Line, 8=Stuffing Date, 9=Status, 10=Container No, 11=Size, 12=Vehicle No, 13=Driver, 14=Mobile, 15=Party, 16=LR, 17=Route, 18=Map Time
-                        if (C === 0 || C === 2 || C === 3 || C === 6 || C === 8 || C === 9 || C === 11 || C === 16 || C === 18) {
+                        // Center alignment & bold based on Image 3 column layout:
+                        // C: 0=S.NO, 1=CUSTOMER NAME, 2=LOCATION, 3=A/C of, 4=BOOKING NO, 5=RECEIVED ON,
+                        //    6=CONTAINERS, 7=SHIPPING LINE, 8=STATUS, 9=SENT ON, 10=STUFFING DATE,
+                        //    11=CONTAINER NO, 12=SIZE, 13=VEHICLE NO, 14=DRIVER NAME, 15=MOBILE NO,
+                        //    16=PARTY NAME, 17=LR NO, 18=ROUTE, 19=MAPPING TIME
+                        if (C === 0 || C === 3 || C === 5 || C === 6 || C === 7 || C === 8 || C === 9 || C === 10 || C === 12 || C === 17 || C === 19) {
                             align = "center";
-                        } else if (C === 1 || C === 10 || C === 12) {
-                            // Booking, Container, Vehicle: Center + Bold
+                        } else if (C === 4 || C === 11 || C === 13) {
+                            // BOOKING NO, CONTAINER NO, VEHICLE NO: Center + Bold
                             align = "center";
                             isBold = true;
                         }
@@ -6078,27 +6091,28 @@
                 }
             }
 
-            // Column Widths
+            // Column Widths matching Image 3 (20 columns total)
             ws['!cols'] = [
                 { wch: 6 },  // 0: S.NO
-                { wch: 18 }, // 1: BOOKING NO
-                { wch: 20 }, // 2: RECEIVED ON
-                { wch: 20 }, // 3: SENT ON
-                { wch: 28 }, // 4: CUSTOMER NAME
-                { wch: 18 }, // 5: LOCATION
+                { wch: 28 }, // 1: CUSTOMER NAME
+                { wch: 22 }, // 2: LOCATION
+                { wch: 18 }, // 3: A/C of
+                { wch: 18 }, // 4: BOOKING NO
+                { wch: 20 }, // 5: RECEIVED ON
                 { wch: 12 }, // 6: CONTAINERS
                 { wch: 16 }, // 7: SHIPPING LINE
-                { wch: 14 }, // 8: STUFFING DATE
-                { wch: 22 }, // 9: STATUS
-                { wch: 18 }, // 10: CONTAINER NO
-                { wch: 10 }, // 11: SIZE
-                { wch: 16 }, // 12: VEHICLE NO
-                { wch: 18 }, // 13: DRIVER NAME
-                { wch: 16 }, // 14: MOBILE NO
-                { wch: 28 }, // 15: PARTY NAME
-                { wch: 12 }, // 16: LR NO
-                { wch: 32 }, // 17: ROUTE
-                { wch: 20 }  // 18: MAPPING TIME
+                { wch: 22 }, // 8: STATUS
+                { wch: 20 }, // 9: SENT ON
+                { wch: 16 }, // 10: STUFFING DATE
+                { wch: 18 }, // 11: CONTAINER NO
+                { wch: 10 }, // 12: SIZE
+                { wch: 16 }, // 13: VEHICLE NO
+                { wch: 18 }, // 14: DRIVER NAME
+                { wch: 16 }, // 15: MOBILE NO
+                { wch: 28 }, // 16: PARTY NAME
+                { wch: 12 }, // 17: LR NO
+                { wch: 32 }, // 18: ROUTE (PGL TO BARNALA TO HTPL)
+                { wch: 20 }  // 19: MAPPING TIME
             ];
 
             // Header row height

@@ -838,6 +838,45 @@
             vertical-align: middle;
         }
 
+        /* Day-wise Blue Date Header Row */
+        .date-group-header-row {
+            user-select: none;
+        }
+        .date-group-header-cell {
+            background: linear-gradient(90deg, #1e3a8a 0%, #1e40af 40%, #2563eb 100%) !important;
+            color: #ffffff !important;
+            padding: 7px 14px !important;
+            border-top: 2px solid #60a5fa !important;
+            border-bottom: 2px solid #1e3a8a !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+        .date-group-header-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+        }
+        .date-group-header-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 800;
+            font-size: 0.88rem;
+            letter-spacing: 0.5px;
+            color: #ffffff;
+            text-transform: none;
+        }
+        .date-group-count-badge {
+            font-size: 0.72rem;
+            font-weight: 800;
+            background: rgba(255, 255, 255, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            padding: 2px 10px;
+            border-radius: 12px;
+            color: #ffffff;
+            letter-spacing: 0.3px;
+        }
+
         .cell-status {
             padding: 4px 6px !important;
             width: 1%;
@@ -1940,11 +1979,11 @@
                     </svg>
                     Planning Report (0)
                 </button>
-                <button class="btn-action" id="btnUpdateCompleteSelected" onclick="markSelectedBookingsComplete()" style="background: linear-gradient(180deg, #15803d 0%, #166534 100%); border-top: 2px solid #86efac; border-left: 2px solid #86efac; border-right: 2px solid #052e16; border-bottom: 2px solid #052e16; font-weight: 800; display: none;" title="Mark Selected Bookings as Dispatch (All Sent)">
+                <button class="btn-action" id="btnUpdateCompleteSelected" onclick="markSelectedBookingsComplete()" style="background: linear-gradient(180deg, #15803d 0%, #166534 100%); border-top: 2px solid #86efac; border-left: 2px solid #86efac; border-right: 2px solid #052e16; border-bottom: 2px solid #052e16; font-weight: 800;" title="Mark Selected Bookings as Dispatch (All Sent)">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                         <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                    Update Complete (0)
+                    Update Complete
                 </button>
                 <button class="btn-action" id="btnWhatsappSelected" onclick="shareSelectedBookingsWhatsApp()" style="background: #25D366; border-color: #128C7E; font-weight: 800; display: none;" title="Share Selected Bookings Dispatch on WhatsApp">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
@@ -2583,6 +2622,110 @@
             }
         }
 
+        
+        async function saveSingleBookingEdit(rowKey, val, inputElem) {
+            const cleanB = (val || '').trim().toUpperCase();
+            const targetRow = allParsedRows.find(r => r.rowKey === rowKey);
+            if (!targetRow) return;
+
+            const prevB = (targetRow.booking && targetRow.booking !== '-') ? targetRow.booking.trim().toUpperCase() : '';
+
+            if (cleanB === prevB && !pendingBookingEdits[rowKey]) {
+                const wrap = inputElem ? inputElem.closest('.booking-num-sym') : null;
+                if (wrap) {
+                    const link = wrap.querySelector('.booking-link');
+                    const editBtn = wrap.querySelector('.btn-edit-booking-inline');
+                    if (link && editBtn && inputElem) {
+                        inputElem.style.display = 'none';
+                        link.style.display = 'inline';
+                        editBtn.style.display = 'inline-block';
+                    }
+                }
+                return;
+            }
+
+            delete pendingBookingEdits[rowKey];
+
+            // Update in-memory state
+            if (cleanB) {
+                targetRow.booking = cleanB;
+                manualBookingMap[rowKey] = cleanB;
+            } else {
+                targetRow.booking = '-';
+                delete manualBookingMap[rowKey];
+            }
+
+            try {
+                const batch = db.batch();
+
+                // 1. Status collection
+                const statusRef = STATUS_COLLECTION.doc(rowKey);
+                batch.set(statusRef, {
+                    bookingNo: cleanB || '-',
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+
+                // 2. Manual map collection
+                const mapDocId = rowKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+                const mapRef = MANUAL_MAP_COLLECTION.doc(mapDocId);
+                if (cleanB) {
+                    batch.set(mapRef, {
+                        rowKey: rowKey,
+                        bookingNo: cleanB,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                } else {
+                    batch.delete(mapRef);
+                }
+
+                // 3. Sales collection (update remarks and bookingNo in sales order)
+                if (targetRow.recordId) {
+                    const sRef = SALES_COLLECTION.doc(targetRow.recordId);
+                    const raw = targetRow.rawRecord || {};
+                    const oldRem = (raw.remarks || raw.remark || '').trim();
+                    let newRem = oldRem;
+
+                    if (cleanB) {
+                        if (oldRem) {
+                            if (prevB && oldRem.includes(prevB)) {
+                                newRem = oldRem.replace(prevB, cleanB);
+                            } else if (oldRem.match(/\(\s*-\s*[,)]/)) {
+                                newRem = oldRem.replace(/\(\s*-\s*,/g, `(${cleanB},`).replace(/\(\s*-\s*\)/g, `(${cleanB})`);
+                            } else if (oldRem.startsWith('(')) {
+                                newRem = oldRem.replace(/^\([^,)]+/, `(${cleanB}`);
+                            } else {
+                                newRem = `(${cleanB}) ` + oldRem;
+                            }
+                        } else {
+                            newRem = `(${cleanB})`;
+                        }
+                    } else {
+                        if (oldRem) {
+                            if (prevB && oldRem.includes(prevB)) {
+                                newRem = oldRem.replace(prevB, '-');
+                            } else if (oldRem.startsWith('(')) {
+                                newRem = oldRem.replace(/^\([^,)]+/, '(-');
+                            }
+                        }
+                    }
+
+                    batch.set(sRef, {
+                        bookingNo: cleanB || '',
+                        remarks: newRem,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                }
+
+                await batch.commit();
+                showToast(cleanB ? `Booking updated: ${cleanB}` : 'Booking cleared');
+            } catch (err) {
+                console.error('Error saving single booking edit:', err);
+                showToast('Error saving: ' + (err.message || 'Check connection'));
+            }
+
+            applyFiltersAndRender();
+        }
+
         function onRowDateChange(rowKey, val, inputElem) {
             if (!val) return;
             pendingDateEdits[rowKey] = val;
@@ -2723,18 +2866,35 @@
                         if (data.stuffingDate) {
                             updatePayload.stuffingDate = data.stuffingDate;
                         }
-                        if (data.bookingNo) {
+                        if (data.bookingNo !== undefined) {
                             updatePayload.bookingNo = data.bookingNo;
                             const row = data.row;
                             const oldRem = (row && row.rawRecord && (row.rawRecord.remarks || row.rawRecord.remark)) ? (row.rawRecord.remarks || row.rawRecord.remark) : '';
-                            if (oldRem) {
-                                if (oldRem.includes('(')) {
-                                    updatePayload.remarks = oldRem.replace(/\(\s*-\s*,/g, `(${data.bookingNo},`).replace(/\(\s*-\s*\)/g, `(${data.bookingNo})`);
+                            const prevBooking = row ? row.booking : '';
+
+                            if (data.bookingNo) {
+                                if (oldRem) {
+                                    if (prevBooking && prevBooking !== '-' && oldRem.includes(prevBooking)) {
+                                        updatePayload.remarks = oldRem.replace(prevBooking, data.bookingNo);
+                                    } else if (oldRem.match(/\(\s*-\s*[,)]/)) {
+                                        updatePayload.remarks = oldRem.replace(/\(\s*-\s*,/g, `(${data.bookingNo},`).replace(/\(\s*-\s*\)/g, `(${data.bookingNo})`);
+                                    } else if (oldRem.startsWith('(')) {
+                                        updatePayload.remarks = oldRem.replace(/^\([^,)]+/, `(${data.bookingNo}`);
+                                    } else {
+                                        updatePayload.remarks = `(${data.bookingNo}, ${(row && row.cnt) || '1x40'}) ${oldRem}`.trim();
+                                    }
                                 } else {
-                                    updatePayload.remarks = `(${data.bookingNo}, ${(row && row.cnt) || '1x40'}) ${oldRem}`.trim();
+                                    updatePayload.remarks = `(${data.bookingNo}, ${(row && row.cnt) || '1x40'})`;
                                 }
                             } else {
-                                updatePayload.remarks = `(${data.bookingNo}, ${(row && row.cnt) || '1x40'})`;
+                                // Cleared
+                                if (oldRem) {
+                                    if (prevBooking && prevBooking !== '-' && oldRem.includes(prevBooking)) {
+                                        updatePayload.remarks = oldRem.replace(prevBooking, '-');
+                                    } else if (oldRem.startsWith('(')) {
+                                        updatePayload.remarks = oldRem.replace(/^\([^,)]+/, `(-`);
+                                    }
+                                }
                             }
                         }
                         batch.set(sRef, updatePayload, { merge: true });
@@ -3091,11 +3251,35 @@
         // ==========================================
         // Extracts all container specifications (e.g. 1x20, 2x40, x20, x40, 1X20 + 1X40, 1x40 MSC)
         // Returns extracted container items and the remaining clean text (without the container specs)
+        function isValidBookingToken(str) {
+            if (!str) return false;
+            const clean = String(str).trim();
+            if (clean === '-' || clean === '') return false;
+            // Disqualify quotes, backticks, commas, parentheses
+            if (/['"`(),]/.test(clean)) return false;
+            // Disqualify container specs e.g. 1x20, 40hc, 40ft, 1*20
+            if (/(?:^|[\s\-])(?:\d+\s*)?[xX*]?(?:20|40|45)(?:['"’]|FT|HC|HQ)?(?=[\s\-]|$)/i.test(clean)) return false;
+            // Disqualify common remark words: LINE, AND, HUB, LINK, YARD, TRAILER, TRUCK, PARTY, CUSTOMER, etc.
+            const forbiddenWords = /\b(?:LINE|AND|HUB|LINK|YARD|TRAILER|TRUCK|PARTY|CUSTOMER|CHALLAN|PENDING|DISPATCH|CONTAINER|BOX|LOAD|UNLOAD|LTD|PVT|SEAL|SEALS|EMPTY|IMPORT|EXPORT)\b/i;
+            if (forbiddenWords.test(clean)) return false;
+            // Must contain at least one digit
+            if (!/\d/.test(clean)) return false;
+            // Booking numbers are typically single alphanumeric words or at most 2 tokens, length between 5 and 25
+            const words = clean.split(/\s+/).filter(Boolean);
+            if (words.length > 2) return false;
+            const alnum = clean.replace(/[^A-Za-z0-9]/g, '');
+            if (alnum.length < 5 || alnum.length > 25) return false;
+            return true;
+        }
+
+        // Extracts container specs (e.g. 1x20, 2x40, 1x20', 40hc, 40'hc, 40ft, 1*20)
+        // Returns extracted container items and the remaining clean text (without the container specs)
         function extractContainerSpecs(text) {
             if (!text) return { items: [], cleanText: '' };
             const clean = String(text).trim();
-            // Match any e.g. 1x20, 2x40, x20, x40, 1*20, etc.
-            const matches = [...clean.matchAll(/(?:^|[\s,+/&(\-])(?:(\d+)\s*)?[xX*]\s*(20|40|45)(?=[\s,+&/)\-]|$)/gi)];
+            // Match any e.g. 1x20, 2x40, 1x20', 40hc, 40'hc, 40ft, 1*20, etc.
+            const regex = /(?:^|[\s,+/&(\\-])(?:(\d+)\s*)?[xX*]?\s*(20|40|45)(?:['"’]|FT|HC|HQ|'HC|'HQ)?(?=[\s,+&/)'\\-]|$)/gi;
+            const matches = [...clean.matchAll(regex)];
             if (matches.length === 0) return { items: [], cleanText: clean };
 
             const items = [];
@@ -3107,11 +3291,25 @@
 
             // Remove container specs and clean up leftover connectors
             const cleanText = clean
-                .replace(/(?:^|[\s,+/&(\-])(?:(\d+)\s*)?[xX*]\s*(20|40|45)(?=[\s,+&/)\-]|$)/gi, ' ')
-                .replace(/^[+&/,\s\-]+|[+&/,\s\-]+$/g, '')
+                .replace(regex, ' ')
+                .replace(/^[+&/,\s\\-]+|[+&/,\s\\-]+$/g, '')
                 .trim();
 
             return { items, cleanText };
+        }
+
+        function formatReceivedHeaderDate(isoDateStr) {
+            if (!isoDateStr || isoDateStr === 'undated') return 'Earlier / Undated';
+            const parts = isoDateStr.split('-');
+            if (parts.length === 3) {
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                const mIdx = parseInt(parts[1], 10) - 1;
+                const monthName = months[mIdx] || parts[1];
+                const day = String(parseInt(parts[2], 10)).padStart(2, '0');
+                const year = parts[0];
+                return `${day}-${monthName}-${year}`;
+            }
+            return isoDateStr;
         }
 
         function formatDateTimeDotted(dateObj) {
@@ -3130,7 +3328,7 @@
 
         function parseRecordToBookingRows(record) {
             let rem = ((record.remarks || record.remark || '')).trim();
-            if (record.bookingNo && !rem.includes(record.bookingNo)) {
+            if (record.bookingNo && isValidBookingToken(record.bookingNo) && !rem.includes(record.bookingNo)) {
                 rem = `(${record.bookingNo}) ` + rem;
             }
             const sdate = (record.stuffingDate || '').trim();
@@ -3726,21 +3924,25 @@
                 return info.statusType === currentStatusFilter;
             });
 
-            // Sorting:
-            // When user clicks 'sent', sort by latest mapped timestamp first!
-            if (currentStatusFilter === 'sent') {
-                filteredRows.sort((a, b) => {
+            // Sorting (Group Day-wise descending by Bookings Received on date):
+            filteredRows.sort((a, b) => {
+                // 1. Group by Received Date (entryIso) descending: Latest received day on top
+                const dateA = a.entryIso || '0000-00-00';
+                const dateB = b.entryIso || '0000-00-00';
+                if (dateB !== dateA) {
+                    return dateB.localeCompare(dateA);
+                }
+
+                // 2. Within the same received day:
+                if (currentStatusFilter === 'sent') {
                     const timeA = getBookingMappedTime(a.booking);
                     const timeB = getBookingMappedTime(b.booking);
                     const msA = timeA ? timeA.getTime() : 0;
                     const msB = timeB ? timeB.getTime() : 0;
-                    if (msB !== msA) return msB - msA; // Latest mapped first
-                    return compareCustomerShipper(a, b);
-                });
-            } else {
-                // Priority sort: 1. Trident, 2. Jawandsons, 3. IOL Chemicals, 4. Rest all
-                filteredRows.sort(compareCustomerShipper);
-            }
+                    if (msB !== msA) return msB - msA;
+                }
+                return compareCustomerShipper(a, b);
+            });
 
             renderTable();
         }
@@ -3818,7 +4020,36 @@
             const dd = String(today.getDate()).padStart(2, '0');
             const todayISO = `${yyyy}-${mm}-${dd}`;
 
+            let lastGroupDate = null;
+
             filteredRows.forEach(r => {
+                const groupDate = r.entryIso || 'undated';
+                if (groupDate !== lastGroupDate) {
+                    lastGroupDate = groupDate;
+                    const headerTr = document.createElement('tr');
+                    headerTr.className = 'date-group-header-row';
+
+                    const headerDateStr = formatReceivedHeaderDate(groupDate);
+                    const groupCount = filteredRows.filter(x => (x.entryIso || 'undated') === groupDate).length;
+
+                    headerTr.innerHTML = `
+                        <td colspan="5" class="date-group-header-cell">
+                            <div class="date-group-header-content">
+                                <span class="date-group-header-title">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:middle; margin-right:4px;">
+                                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                                    </svg>
+                                    Bookings Recived on : ${escapeHtml(headerDateStr)}
+                                </span>
+                                <span class="date-group-count-badge">${groupCount} Bookings</span>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(headerTr);
+                }
                 const cleanBooking = (r.booking || '').trim().toUpperCase();
                 const info = getRowStatusInfo(r);
 
@@ -3868,8 +4099,9 @@
                                         style="display:none;"
                                         placeholder="Booking No"
                                         oninput="onBookingInputChange('${escapeHtml(rowKey)}', this.value)"
+                                        onkeydown="if(event.key==='Enter') saveSingleBookingEdit('${escapeHtml(rowKey)}', this.value, this)"
+                                        onblur="saveSingleBookingEdit('${escapeHtml(rowKey)}', this.value, this)"
                                     />
-                                    ${receivedTag}
                                     ${lineTag}
                                 </span>
                             </div>
@@ -3888,9 +4120,10 @@
                                         value="${escapeHtml(pendingBookingEdits[rowKey] || '')}"
                                         placeholder="+ Add Booking"
                                         oninput="onBookingInputChange('${escapeHtml(rowKey)}', this.value)"
-                                        title="Type booking number and click Save Status"
+                                        title="Type booking number and press Enter to save"
+                                        onkeydown="if(event.key==='Enter') saveSingleBookingEdit('${escapeHtml(rowKey)}', this.value, this)"
+                                        onblur="saveSingleBookingEdit('${escapeHtml(rowKey)}', this.value, this)"
                                     />
-                                    ${receivedTag}
                                     ${lineTag}
                                 </span>
                             </div>
@@ -5607,8 +5840,8 @@ Kya aap is container ki details update karna chahte hain?`
 
             const cBtn = document.getElementById('btnUpdateCompleteSelected');
             if (cBtn) {
+                cBtn.style.display = 'inline-flex';
                 if (count > 0) {
-                    cBtn.style.display = 'inline-flex';
                     cBtn.innerHTML = `
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                             <polyline points="20 6 9 17 4 12"></polyline>
@@ -5616,8 +5849,18 @@ Kya aap is container ki details update karna chahte hain?`
                         Update Complete (${count})
                     `;
                     cBtn.title = `Mark ${count} Selected Booking(s) as Dispatch (All Sent)`;
+                    cBtn.style.background = 'linear-gradient(180deg, #16a34a 0%, #15803d 100%)';
+                    cBtn.style.boxShadow = '0 0 8px rgba(74, 222, 128, 0.6)';
                 } else {
-                    cBtn.style.display = 'none';
+                    cBtn.innerHTML = `
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        Update Complete
+                    `;
+                    cBtn.title = `Select bookings to mark as Dispatch (All Sent)`;
+                    cBtn.style.background = 'linear-gradient(180deg, #15803d 0%, #166534 100%)';
+                    cBtn.style.boxShadow = 'none';
                 }
             }
 
@@ -6433,7 +6676,7 @@ Kya aap is container ki details update karna chahte hain?`
         // ==========================================
         async function markSelectedBookingsComplete() {
             if (selectedBookings.size === 0) {
-                showToast("⚠️ Kripya kam se kam ek booking select karein!");
+                alert("⚠️ Kripya table me Booking No ke sath diye gaye checkbox ☑️ par click karke bookings select karein.\n\nAap upar table header ke 'Booking No' wale checkbox par click karke SABHI bookings ek saath bhi select kar sakte hain.");
                 return;
             }
 

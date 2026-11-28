@@ -1921,7 +1921,7 @@
                     </svg>
                     Download Excel
                 </button>
-                <button class="btn-action" onclick="openPlanningModal()" style="background: linear-gradient(180deg, #0f766e 0%, #115e59 100%); border-top: 2px solid #5eead4; border-left: 2px solid #5eead4; border-right: 2px solid #0f172a; border-bottom: 2px solid #0f172a;" title="Generate Planning WhatsApp Report">
+                <button class="btn-action" onclick="openPlanningReportChoice()" style="background: linear-gradient(180deg, #0f766e 0%, #115e59 100%); border-top: 2px solid #5eead4; border-left: 2px solid #5eead4; border-right: 2px solid #0f172a; border-bottom: 2px solid #0f172a;" title="Generate Planning Report (WhatsApp Msg / Image Table)">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <polyline points="14 2 14 8 20 8"></polyline>
@@ -1931,14 +1931,14 @@
                     </svg>
                     Planning Report
                 </button>
-                <button class="btn-action" id="btnPlanningSelected" onclick="shareSelectedPlanningWhatsApp()" style="background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%); border-top: 2px solid #7dd3fc; border-left: 2px solid #7dd3fc; border-right: 2px solid #0f172a; border-bottom: 2px solid #0f172a; font-weight: 800; display: none;" title="Share Selected Bookings Planning on WhatsApp">
+                <button class="btn-action" id="btnPlanningSelected" onclick="promptPlanningReportFormat()" style="background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%); border-top: 2px solid #7dd3fc; border-left: 2px solid #7dd3fc; border-right: 2px solid #0f172a; border-bottom: 2px solid #0f172a; font-weight: 800; display: none;" title="Planning Report (WhatsApp or Image)">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <polyline points="14 2 14 8 20 8"></polyline>
                         <line x1="16" y1="13" x2="8" y2="13"></line>
                         <line x1="16" y1="17" x2="8" y2="17"></line>
                     </svg>
-                    Planning Msg (0)
+                    Planning Report (0)
                 </button>
                 <button class="btn-action" id="btnWhatsappSelected" onclick="shareSelectedBookingsWhatsApp()" style="background: #25D366; border-color: #128C7E; font-weight: 800; display: none;" title="Share Selected Bookings Dispatch on WhatsApp">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
@@ -2176,12 +2176,63 @@
         </div>
     </div>
 
-<!-- PLANNING REPORT MODAL -->
-    <div class="modal-overlay" id="planningModal">
-        <div class="modal-card" style="max-width: 580px;">
+<!-- PLANNING FORMAT SELECTOR MODAL (WhatsApp Msg vs Table Image) -->
+    <div class="modal-overlay" id="planningFormatModal">
+        <div class="modal-card" style="max-width: 440px; text-align: center;">
             <div class="modal-header" style="background: linear-gradient(180deg, #0f766e 0%, #115e59 100%);">
                 <div class="modal-title" style="color:white; display:flex; align-items:center; gap:8px;">
-                    📋 WhatsApp Planning Message
+                    📋 Planning Report Option
+                </div>
+                <button class="modal-close-btn" onclick="closePlanningFormatModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="padding: 22px 18px;">
+                <div style="font-size: 0.95rem; color: #1e293b; font-weight: 800; margin-bottom: 4px;">
+                    Report Format Chunein
+                </div>
+                <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 20px;">
+                    Selected Bookings (<span id="planningFormatCount" style="font-weight: 800; color: #0f766e;">0</span>) ke liye aap kya generate karna chahte hain?
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                    <!-- Option 1: WhatsApp Msg -->
+                    <div onclick="choosePlanningFormat('whatsapp')" style="cursor: pointer; border: 2px solid #22c55e; background: #f0fdf4; border-radius: 12px; padding: 18px 12px; text-align: center; transition: all 0.2s;" onmouseover="this.style.borderColor='#16a34a'; this.style.transform='translateY(-2px)';" onmouseout="this.style.borderColor='#22c55e'; this.style.transform='none';">
+                        <div style="width: 46px; height: 46px; background: #22c55e; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; font-size: 1.45rem; box-shadow: 0 4px 6px -1px rgba(34, 197, 94, 0.3);">
+                            💬
+                        </div>
+                        <div style="font-weight: 800; font-size: 0.92rem; color: #15803d; margin-bottom: 4px;">
+                            WhatsApp Msg
+                        </div>
+                        <div style="font-size: 0.72rem; color: #4b5563; line-height: 1.3;">
+                            Text format with Copy & Send buttons
+                        </div>
+                    </div>
+
+                    <!-- Option 2: Image Table -->
+                    <div onclick="choosePlanningFormat('image')" style="cursor: pointer; border: 2px solid #0284c7; background: #f0f9ff; border-radius: 12px; padding: 18px 12px; text-align: center; transition: all 0.2s;" onmouseover="this.style.borderColor='#0369a1'; this.style.transform='translateY(-2px)';" onmouseout="this.style.borderColor='#0284c7'; this.style.transform='none';">
+                        <div style="width: 46px; height: 46px; background: #0284c7; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; font-size: 1.45rem; box-shadow: 0 4px 6px -1px rgba(2, 132, 199, 0.3);">
+                            🖼️
+                        </div>
+                        <div style="font-weight: 800; font-size: 0.92rem; color: #0369a1; margin-bottom: 4px;">
+                            Table Image
+                        </div>
+                        <div style="font-size: 0.72rem; color: #4b5563; line-height: 1.3;">
+                            Attractive PNG table direct download
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content: center; background: #f8fafc;">
+                <button class="btn-modal btn-modal-secondary" onclick="closePlanningFormatModal()" style="min-width: 100px;">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PLANNING REPORT MODAL (WhatsApp & Image Preview) -->
+    <div class="modal-overlay" id="planningModal">
+        <div class="modal-card" style="max-width: 680px;">
+            <div class="modal-header" style="background: linear-gradient(180deg, #0f766e 0%, #115e59 100%);">
+                <div class="modal-title" style="color:white; display:flex; align-items:center; gap:8px;">
+                    📋 Planning Report (WhatsApp & Image)
                 </div>
                 <button class="modal-close-btn" onclick="closePlanningModal()">&times;</button>
             </div>
@@ -2198,15 +2249,42 @@
                 <!-- Quick Booking Selector Chips -->
                 <div id="planningBookingChips" style="display:flex; flex-wrap:wrap; gap:6px; max-height:95px; overflow-y:auto; padding:6px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:12px;"></div>
 
-                <label style="display:block; font-size:0.78rem; font-weight:800; color:#334155; margin-bottom:4px;">
-                    WhatsApp Message Preview (Editable):
-                </label>
-                <textarea id="planningMsgTextarea" class="dispatch-textarea" style="height:190px; font-family:monospace; font-size:0.8rem; line-height:1.45;"></textarea>
+                <!-- Tabs: WhatsApp Msg vs Image Table Preview -->
+                <div style="display:flex; gap:8px; margin-bottom:10px; border-bottom:2px solid #e2e8f0; padding-bottom:6px;">
+                    <button type="button" id="tabPlanningWhatsApp" onclick="switchPlanningTab('whatsapp')" style="background:#0f766e; color:white; border:none; padding:6px 14px; border-radius:6px 6px 0 0; font-size:0.78rem; font-weight:800; cursor:pointer;">💬 WhatsApp Msg</button>
+                    <button type="button" id="tabPlanningImage" onclick="switchPlanningTab('image')" style="background:#f1f5f9; color:#475569; border:none; padding:6px 14px; border-radius:6px 6px 0 0; font-size:0.78rem; font-weight:800; cursor:pointer;">🖼️ Table Image Preview</button>
+                </div>
+
+                <!-- WhatsApp Msg View -->
+                <div id="planningViewWhatsApp">
+                    <label style="display:block; font-size:0.78rem; font-weight:800; color:#334155; margin-bottom:4px;">
+                        WhatsApp Message Preview (Editable):
+                    </label>
+                    <textarea id="planningMsgTextarea" class="dispatch-textarea" style="height:190px; font-family:monospace; font-size:0.8rem; line-height:1.45;"></textarea>
+                </div>
+
+                <!-- Image Table View -->
+                <div id="planningViewImage" style="display:none;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <label style="font-size:0.78rem; font-weight:800; color:#334155;">
+                            Table Image Preview (6 Headers):
+                        </label>
+                        <button type="button" onclick="downloadPlanningReportImage()" class="btn-modal" style="background:#0284c7; color:white; font-size:0.74rem; padding:4px 10px; font-weight:700;">
+                            📥 Download PNG
+                        </button>
+                    </div>
+                    <div id="planningTablePreviewBox" style="max-height:220px; overflow-y:auto; overflow-x:auto; border:1px solid #e2e8f0; border-radius:6px;">
+                        <!-- Injected live table preview -->
+                    </div>
+                </div>
             </div>
-            <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <button class="btn-modal btn-modal-secondary" onclick="closePlanningModal()">Close</button>
-                <div style="display:flex; gap:8px;">
-                    <button class="btn-modal" onclick="copyPlanningMessage()" style="background:#0284c7; color:white; font-weight:700;">📋 Copy Message</button>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button class="btn-modal" onclick="downloadPlanningReportImage()" style="background:#0284c7; color:white; font-weight:800; border:1.5px solid #0369a1;" title="Download Attractive Table Image directly as PNG">
+                        🖼️ Download Image
+                    </button>
+                    <button class="btn-modal" onclick="copyPlanningMessage()" style="background:#0f766e; color:white; font-weight:700;">📋 Copy Message</button>
                     <button class="btn-modal" onclick="sendPlanningWhatsApp()" style="background:#25D366; color:white; font-weight:800; border:1.5px solid #128C7E;">📲 Send on WhatsApp</button>
                 </div>
             </div>
@@ -2236,6 +2314,40 @@
                 <!-- Container cards container -->
                 <div id="detModalContainersList">
                     <!-- Injected via JS -->
+                </div>
+
+                <!-- Direct Quick Dispatch Paste Box for this Booking -->
+                <div style="margin-top:14px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:8px; padding:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <label style="font-size:0.78rem; font-weight:800; color:#1e293b; display:flex; align-items:center; gap:6px;">
+                            <span>⚡ Direct Update Dispatch:</span>
+                        </label>
+                        <span style="font-size:0.72rem; color:#64748b;">Paste WhatsApp msg below</span>
+                    </div>
+                    <textarea id="detModalDispatchInput" class="dispatch-textarea" placeholder="Paste WhatsApp dispatch message here for this booking..." style="height:75px; font-size:0.78rem; margin-bottom:8px;" oninput="onDetModalDispatchInput()"></textarea>
+
+                    <!-- Live Parsed Preview inside Modal -->
+                    <div id="detModalDispatchPreview" style="display:none; background:white; border:1px solid #93c5fd; border-radius:6px; padding:8px 10px; margin-bottom:8px; font-size:0.76rem;">
+                        <!-- Injected via JS -->
+                    </div>
+
+                    <!-- Progress bar for saving -->
+                    <div id="detModalSaveProgressWrap" style="display:none; margin-bottom:8px;">
+                        <div style="display:flex; justify-content:space-between; font-size:0.72rem; font-weight:700; color:#0f766e; margin-bottom:2px;">
+                            <span id="detModalSaveProgressLabel">Saving...</span>
+                            <span id="detModalSaveProgressPercent">0%</span>
+                        </div>
+                        <div style="background:#e2e8f0; border-radius:4px; height:6px; overflow:hidden;">
+                            <div id="detModalSaveProgressBar" style="background:#0f766e; height:100%; width:0%; transition:width 0.2s;"></div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <button type="button" class="btn-modal" onclick="clearDetModalDispatch()" style="background:#f1f5f9; color:#475569; font-size:0.74rem; padding:4px 10px;">Clear</button>
+                        <button type="button" id="btnDetModalSaveDispatch" class="btn-modal btn-modal-primary" onclick="submitDetModalDispatch()" disabled style="font-size:0.78rem; padding:6px 14px; font-weight:800;">
+                            🚀 Save & Update Dispatch
+                        </button>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer" style="justify-content: space-between;">
@@ -5057,6 +5169,9 @@
                 ? `<span class="badge-all-sent" style="font-size:0.85rem; padding:4px 10px;">All Sent ✅</span>`
                 : `<span class="badge-pending" style="font-size:0.85rem; padding:4px 10px;">Pending (${pendingCount})</span>`;
 
+            // Reset Quick Dispatch input & preview
+            clearDetModalDispatch();
+
             const listContainer = document.getElementById('detModalContainersList');
             listContainer.innerHTML = '';
 
@@ -5116,7 +5231,253 @@
 
         function closeBookingDetailsModal() {
             document.getElementById('bookingDetailsModal').classList.remove('active');
+            clearDetModalDispatch();
             activeBookingForModal = null;
+        }
+
+        // ==========================================
+        //  QUICK DISPATCH UPDATE FROM BOOKING MODAL
+        // ==========================================
+        let detModalParsedList = [];
+
+        function onDetModalDispatchInput() {
+            const input = document.getElementById('detModalDispatchInput');
+            const preview = document.getElementById('detModalDispatchPreview');
+            const saveBtn = document.getElementById('btnDetModalSaveDispatch');
+            if (!input || !preview || !saveBtn) return;
+
+            const text = input.value.trim();
+            if (!text) {
+                preview.style.display = 'none';
+                saveBtn.disabled = true;
+                saveBtn.textContent = '🚀 Save & Update Dispatch';
+                detModalParsedList = [];
+                return;
+            }
+
+            detModalParsedList = parseAllDispatchMessages(text);
+            if (detModalParsedList.length === 0) {
+                preview.style.display = 'block';
+                preview.innerHTML = `<span style="color:#dc2626; font-weight:700;">❌ No valid dispatch container details detected. Kripya message check karein.</span>`;
+                saveBtn.disabled = true;
+                return;
+            }
+
+            // Assign activeBookingForModal to all parsed containers if booking is missing or different
+            detModalParsedList.forEach(p => {
+                if (!p.bookingNo || p.bookingNo === '-') {
+                    p.bookingNo = activeBookingForModal;
+                }
+            });
+
+            let previewHtml = `<div style="font-weight:800; color:#0f766e; margin-bottom:4px;">Detected Containers (${detModalParsedList.length}):</div>`;
+            detModalParsedList.forEach((p, i) => {
+                const isMismatch = p.bookingNo && p.bookingNo !== activeBookingForModal;
+                previewHtml += `
+                    <div style="background:#f1f5f9; border-radius:4px; padding:6px 8px; margin-top:4px; display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+                        <div><strong>📦 Cnt No:</strong> ${escapeHtml(p.containerNo || '-')}</div>
+                        <div><strong>🚛 Vehicle:</strong> ${escapeHtml(p.vehicleNo || '-')}</div>
+                        <div><strong>👤 Driver:</strong> ${escapeHtml(p.driverName || '-')}</div>
+                        <div><strong>📞 Mobile:</strong> ${escapeHtml(p.mobileNo || '-')}</div>
+                        <div style="grid-column:span 2; color:#1e293b;">
+                            <strong>🎯 Target Booking:</strong> <span style="color:#0f766e; font-weight:800;">${escapeHtml(activeBookingForModal)}</span>
+                            ${isMismatch ? `<span style="color:#ea580c; font-size:0.72rem;"> (Msg had: ${escapeHtml(p.bookingNo)})</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+
+            preview.innerHTML = previewHtml;
+            preview.style.display = 'block';
+            saveBtn.disabled = false;
+            saveBtn.textContent = detModalParsedList.length > 1
+                ? `🚀 Save & Update Dispatch (${detModalParsedList.length} Containers)`
+                : `🚀 Save & Update Dispatch`;
+        }
+
+        function clearDetModalDispatch() {
+            const input = document.getElementById('detModalDispatchInput');
+            if (input) input.value = '';
+            const preview = document.getElementById('detModalDispatchPreview');
+            if (preview) preview.style.display = 'none';
+            const saveBtn = document.getElementById('btnDetModalSaveDispatch');
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = '🚀 Save & Update Dispatch';
+            }
+            const pWrap = document.getElementById('detModalSaveProgressWrap');
+            if (pWrap) pWrap.style.display = 'none';
+            detModalParsedList = [];
+        }
+
+        async function submitDetModalDispatch() {
+            if (!activeBookingForModal) {
+                showToast("⚠️ Koi active booking select nahi hai.");
+                return;
+            }
+            if (!detModalParsedList || detModalParsedList.length === 0) {
+                showToast("⚠️ Kripya valid dispatch message paste karein.");
+                return;
+            }
+
+            const cleanB = activeBookingForModal.trim().toUpperCase();
+            const saveBtn = document.getElementById('btnDetModalSaveDispatch');
+            const progressWrap = document.getElementById('detModalSaveProgressWrap');
+            const progressBar = document.getElementById('detModalSaveProgressBar');
+            const progressLabel = document.getElementById('detModalSaveProgressLabel');
+            const progressPercent = document.getElementById('detModalSaveProgressPercent');
+
+            const setProgress = async (pct, msg) => {
+                if (progressWrap) progressWrap.style.display = 'block';
+                if (progressBar) progressBar.style.width = pct + '%';
+                if (progressPercent) progressPercent.textContent = pct + '%';
+                if (progressLabel && msg) progressLabel.textContent = msg;
+                if (saveBtn) saveBtn.textContent = `Saving (${pct}%)...`;
+                await new Promise(res => setTimeout(res, 40));
+            };
+
+            saveBtn.disabled = true;
+            await setProgress(15, 'Validating container message...');
+
+            // Existing containers clone
+            const currentContainers = (dispatchData[cleanB] && Array.isArray(dispatchData[cleanB].containers))
+                ? JSON.parse(JSON.stringify(dispatchData[cleanB].containers))
+                : [];
+
+            let totalAddedOrUpdated = 0;
+
+            for (let idx = 0; idx < detModalParsedList.length; idx++) {
+                const parsed = detModalParsedList[idx];
+                const coreP = getCoreContainerNo(parsed.containerNo);
+                const existingIdx = coreP ? currentContainers.findIndex(c => getCoreContainerNo(c.containerNo) === coreP) : -1;
+
+                if (existingIdx !== -1) {
+                    const existingC = currentContainers[existingIdx];
+                    const shouldUpdate = confirm(
+                        `⚠️ ALERT: Container Number "${parsed.containerNo}" pehle se Booking "${cleanB}" me map hai!\n\n(Existing: Vehicle ${existingC.vehicleNo || '-'}, Driver ${existingC.driverName || '-'})
+
+Kya aap is container ki details update karna chahte hain?`
+                    );
+
+                    if (!shouldUpdate) {
+                        continue;
+                    } else {
+                        currentContainers[existingIdx].vehicleNo = parsed.vehicleNo || currentContainers[existingIdx].vehicleNo;
+                        currentContainers[existingIdx].driverName = parsed.driverName || currentContainers[existingIdx].driverName;
+                        currentContainers[existingIdx].mobileNo = parsed.mobileNo || currentContainers[existingIdx].mobileNo;
+                        currentContainers[existingIdx].lrNo = parsed.lrNo || currentContainers[existingIdx].lrNo;
+                        currentContainers[existingIdx].route = parsed.route || currentContainers[existingIdx].route;
+                        currentContainers[existingIdx].shippingLine = parsed.shippingLine || currentContainers[existingIdx].shippingLine;
+                        currentContainers[existingIdx].partyName = parsed.msgPartyName || currentContainers[existingIdx].partyName;
+                        currentContainers[existingIdx].rawMessage = parsed.rawMessage;
+                        currentContainers[existingIdx].updatedAt = new Date().toISOString();
+                        totalAddedOrUpdated++;
+                        continue;
+                    }
+                }
+
+                currentContainers.push({
+                    id: 'cnt_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).substr(2, 4),
+                    containerNo: parsed.containerNo || '-',
+                    vehicleNo: parsed.vehicleNo || '-',
+                    driverName: parsed.driverName || '-',
+                    mobileNo: parsed.mobileNo || '-',
+                    lrNo: parsed.lrNo || '-',
+                    route: parsed.route || '',
+                    shippingLine: parsed.shippingLine || '',
+                    partyName: parsed.msgPartyName || '',
+                    isContainerMissing: !!parsed.isContainerMissing,
+                    addedAt: new Date().toISOString(),
+                    rawMessage: parsed.rawMessage
+                });
+                totalAddedOrUpdated++;
+            }
+
+            if (totalAddedOrUpdated === 0) {
+                showToast("ℹ️ Koi container add/update nahi kiya gaya.");
+                saveBtn.disabled = false;
+                saveBtn.textContent = '🚀 Save & Update Dispatch';
+                if (progressWrap) progressWrap.style.display = 'none';
+                return;
+            }
+
+            await setProgress(45, 'Saving to Firestore Cloud...');
+
+            const nowIso = new Date().toISOString();
+            const bRow = allParsedRows.find(r => (r.booking || '').trim().toUpperCase() === cleanB);
+            const totalRequired = bRow ? (bRow.totalContainers || 1) : Math.max(1, currentContainers.length);
+            const finalCustomer = (bRow ? bRow.customer : '') || (dispatchData[cleanB] ? dispatchData[cleanB].customer : '');
+
+            dispatchData[cleanB] = {
+                bookingNo: cleanB,
+                containers: currentContainers,
+                customer: finalCustomer,
+                mappedAt: nowIso
+            };
+
+            // Save to Firestore DISPATCH_COLLECTION
+            try {
+                await DISPATCH_COLLECTION.doc(cleanB).set({
+                    bookingNo: cleanB,
+                    containers: currentContainers,
+                    customer: finalCustomer,
+                    mappedAt: nowIso,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+            } catch (err) {
+                console.warn("Firestore save error for " + cleanB, err);
+            }
+
+            await setProgress(75, 'Updating Status & Remarks...');
+
+            // Status string calculation
+            const newStatusText = currentContainers.length >= totalRequired
+                ? `Dispatch ${currentContainers.length} (All Sent)`
+                : `Dispatch ${currentContainers.length} | Pending ${totalRequired - currentContainers.length}`;
+
+            const rowsForBooking = allParsedRows.filter(r => (r.booking || '').trim().toUpperCase() === cleanB);
+            const statusBatch = db.batch();
+
+            if (rowsForBooking.length > 0) {
+                rowsForBooking.forEach(r => {
+                    statusData[r.rowKey] = newStatusText;
+                    const sRef = STATUS_COLLECTION.doc(r.rowKey);
+                    statusBatch.set(sRef, {
+                        key: r.rowKey,
+                        statusText: newStatusText,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                });
+            }
+
+            const targetRowKey = 'bk_' + cleanB;
+            statusData[targetRowKey] = newStatusText;
+            const bRef = STATUS_COLLECTION.doc(targetRowKey);
+            statusBatch.set(bRef, {
+                key: targetRowKey,
+                statusText: newStatusText,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+
+            try {
+                await statusBatch.commit();
+            } catch (err) {
+                console.warn("Firestore status commit error:", err);
+            }
+
+            await setProgress(95, 'Refreshing data & views...');
+            applyManualMapsToParsedRows();
+            applyFiltersAndRender();
+
+            await setProgress(100, 'Done 100%!');
+            await new Promise(res => setTimeout(res, 300));
+
+            // Refresh the current booking modal so newly added container immediately displays
+            openBookingDetailsModal(cleanB);
+            clearDetModalDispatch();
+            if (progressWrap) progressWrap.style.display = 'none';
+
+            showToast(`✅ Dispatch updated successfully for ${cleanB}!`);
         }
 
         async function deleteContainer(bNo, containerId) {
@@ -5224,8 +5585,9 @@
                             <line x1="16" y1="13" x2="8" y2="13"></line>
                             <line x1="16" y1="17" x2="8" y2="17"></line>
                         </svg>
-                        Planning Msg (${count})
+                        Planning Report (${count})
                     `;
+                    pBtn.title = `Planning Report (${count} selected) - WhatsApp or Image`;
                 } else {
                     pBtn.style.display = 'none';
                 }
@@ -5397,8 +5759,59 @@
         }
 
         // ==========================================
-        //  PLANNING REPORT (WHATSAPP)
+        //  PLANNING REPORT (WHATSAPP & ATTRACTIVE IMAGE TABLE)
         // ==========================================
+        function getPlanningTableData(bookingList) {
+            const list = (bookingList && bookingList.length > 0) ? bookingList : Array.from(selectedBookings);
+            if (!list || list.length === 0) return [];
+            const rows = [];
+
+            list.forEach(bookingNo => {
+                const cleanB = (bookingNo || '').trim().toUpperCase();
+                if (!cleanB || cleanB === '-') return;
+
+                let bRow = allParsedRows.find(r => (r.booking || '').trim().toUpperCase() === cleanB);
+                if (!bRow) {
+                    bRow = allParsedRows.find(r => manualBookingMap[r.rowKey] === cleanB);
+                }
+
+                if (bRow) {
+                    const lineStr = (bRow.line && bRow.line !== '-') ? ` (${bRow.line})` : '';
+                    const bkgNo = `${bRow.booking || cleanB}${lineStr}`;
+                    const cnt = bRow.cnt || '1x40';
+                    const stuffingDate = bRow.displayDate || '-';
+                    const custRemark = bRow.customerRemark ? ` (${bRow.customerRemark})` : '';
+                    const custName = `${bRow.customer || '-'}${custRemark}`;
+                    const loc = bRow.location || '-';
+                    const receivedOn = bRow.receivedOnFormatted || '-';
+
+                    rows.push({
+                        receivedOn: receivedOn,
+                        customerName: custName,
+                        location: loc,
+                        bookingNo: bkgNo,
+                        containers: cnt,
+                        stuffingDate: stuffingDate,
+                        line: bRow.line || '',
+                        customerRemark: bRow.customerRemark || ''
+                    });
+                } else {
+                    rows.push({
+                        receivedOn: '-',
+                        customerName: '-',
+                        location: '-',
+                        bookingNo: cleanB,
+                        containers: '1x40',
+                        stuffingDate: '-',
+                        line: '',
+                        customerRemark: ''
+                    });
+                }
+            });
+
+            return rows;
+        }
+
         function buildWhatsAppPlanningReport(bookingList) {
             const list = (bookingList && bookingList.length > 0) ? bookingList : Array.from(selectedBookings);
             if (!list || list.length === 0) return '';
@@ -5436,14 +5849,67 @@
             return msg;
         }
 
+        function openPlanningReportChoice() {
+            if (selectedBookings.size > 0) {
+                promptPlanningReportFormat();
+            } else {
+                openPlanningModal();
+            }
+        }
+
+        function promptPlanningReportFormat() {
+            if (selectedBookings.size === 0) {
+                showToast("⚠️ Kripya kam se kam ek booking select karein!");
+                openPlanningModal();
+                return;
+            }
+            const countElem = document.getElementById('planningFormatCount');
+            if (countElem) countElem.textContent = selectedBookings.size;
+            document.getElementById('planningFormatModal').classList.add('active');
+        }
+
+        function closePlanningFormatModal() {
+            document.getElementById('planningFormatModal').classList.remove('active');
+        }
+
+        function choosePlanningFormat(format) {
+            closePlanningFormatModal();
+            if (format === 'whatsapp') {
+                openPlanningModal();
+            } else if (format === 'image') {
+                downloadPlanningReportImage();
+            }
+        }
+
         function openPlanningModal() {
             renderPlanningModalChips();
             updatePlanningModalMessage();
+            switchPlanningTab('whatsapp');
             document.getElementById('planningModal').classList.add('active');
         }
 
         function closePlanningModal() {
             document.getElementById('planningModal').classList.remove('active');
+        }
+
+        function switchPlanningTab(tab) {
+            const tabW = document.getElementById('tabPlanningWhatsApp');
+            const tabI = document.getElementById('tabPlanningImage');
+            const viewW = document.getElementById('planningViewWhatsApp');
+            const viewI = document.getElementById('planningViewImage');
+
+            if (tab === 'image') {
+                if (tabW) { tabW.style.background = '#f1f5f9'; tabW.style.color = '#475569'; }
+                if (tabI) { tabI.style.background = '#0284c7'; tabI.style.color = 'white'; }
+                if (viewW) viewW.style.display = 'none';
+                if (viewI) viewI.style.display = 'block';
+                renderPlanningTablePreview();
+            } else {
+                if (tabW) { tabW.style.background = '#0f766e'; tabW.style.color = 'white'; }
+                if (tabI) { tabI.style.background = '#f1f5f9'; tabI.style.color = '#475569'; }
+                if (viewW) viewW.style.display = 'block';
+                if (viewI) viewI.style.display = 'none';
+            }
         }
 
         function renderPlanningModalChips() {
@@ -5501,6 +5967,78 @@
                 const msg = buildWhatsAppPlanningReport(Array.from(selectedBookings));
                 textarea.value = msg || "Dear All, \nPlease note Planning :- \n\n(Kripya upar di gayi bookings me se select karein)\n\nThanks";
             }
+            renderPlanningTablePreview();
+        }
+
+        function renderPlanningTablePreview() {
+            const box = document.getElementById('planningTablePreviewBox');
+            if (!box) return;
+
+            const data = getPlanningTableData(Array.from(selectedBookings));
+            if (!data || data.length === 0) {
+                box.innerHTML = `<div style="padding:22px; text-align:center; color:#94a3b8; font-size:0.8rem;">Kripya upar di gayi bookings me se select karein.</div>`;
+                return;
+            }
+
+            let rowsHtml = '';
+            data.forEach((r, idx) => {
+                const bg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+                rowsHtml += `
+                    <tr style="background:${bg}; border-bottom:1px solid #e2e8f0;">
+                        <td style="padding:6px 8px; text-align:center; color:#475569; font-size:0.75rem;">${escapeHtml(r.receivedOn)}</td>
+                        <td style="padding:6px 8px; text-align:left; font-weight:700; color:#0f172a; font-size:0.75rem;">${escapeHtml(r.customerName)}</td>
+                        <td style="padding:6px 8px; text-align:left; color:#334155; font-size:0.75rem;">${escapeHtml(r.location)}</td>
+                        <td style="padding:6px 8px; text-align:left; font-weight:700; color:#0f172a; font-size:0.75rem;">${escapeHtml(r.bookingNo)}</td>
+                        <td style="padding:6px 8px; text-align:center; font-size:0.75rem;">
+                            <span style="background:#ccfbf1; color:#0f766e; font-weight:800; padding:2px 8px; border-radius:10px; font-size:0.72rem; border:1px solid #99f6e4;">${escapeHtml(r.containers)}</span>
+                        </td>
+                        <td style="padding:6px 8px; text-align:center; font-weight:700; color:#0f172a; font-size:0.75rem;">${escapeHtml(r.stuffingDate)}</td>
+                    </tr>
+                `;
+            });
+
+            let total20 = 0;
+            let total40 = 0;
+            data.forEach(row => {
+                const specs = extractContainerSpecs(row.containers || '1x40').items;
+                if (specs.length > 0) {
+                    specs.forEach(s => {
+                        if (s.size === 20) total20 += s.qty;
+                        else if (s.size === 40 || s.size === 45) total40 += s.qty;
+                    });
+                } else {
+                    total40 += 1;
+                }
+            });
+            const totalUnits = total20 + total40;
+
+            box.innerHTML = `
+                <table style="width:100%; border-collapse:collapse; font-size:0.75rem; min-width:600px;">
+                    <thead>
+                        <tr style="background:#0f766e; color:white; font-size:0.72rem; text-transform:uppercase;">
+                            <th style="padding:7px 8px; text-align:center;">Recived on</th>
+                            <th style="padding:7px 8px; text-align:left;">Customer Name</th>
+                            <th style="padding:7px 8px; text-align:left;">Location</th>
+                            <th style="padding:7px 8px; text-align:left;">Booking No.</th>
+                            <th style="padding:7px 8px; text-align:center;">Containers</th>
+                            <th style="padding:7px 8px; text-align:center;">Stuffing Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                    </tbody>
+                    <tfoot style="background:#f1f5f9; font-weight:800; border-top:2px solid #cbd5e1;">
+                        <tr>
+                            <td colspan="3" style="padding:8px 10px; color:#1e293b; font-size:0.76rem;">
+                                TOTAL BOOKINGS: ${data.length}
+                            </td>
+                            <td colspan="3" style="padding:8px 10px; text-align:right; color:#0f766e; font-size:0.76rem;">
+                                TOTAL 20': <span style="color:#0284c7;">${total20}</span> &nbsp;|&nbsp; TOTAL 40': <span style="color:#0f766e;">${total40}</span> &nbsp;(Total Units: ${totalUnits})
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            `;
         }
 
         function copyPlanningMessage() {
@@ -5534,24 +6072,332 @@
             showToast("📲 WhatsApp opened with Planning message!");
         }
 
-        function shareSelectedPlanningWhatsApp() {
-            if (selectedBookings.size === 0) {
-                showToast("Kripya kam se kam ek booking select karein!");
+        // ==========================================
+        //  ATTRACTIVE CANVAS TABLE IMAGE GENERATOR
+        // ==========================================
+        function drawCanvasRoundRect(ctx, x, y, width, height, radius, fill, stroke) {
+            if (typeof radius === 'number') {
+                radius = { tl: radius, tr: radius, br: radius, bl: radius };
+            }
+            ctx.beginPath();
+            ctx.moveTo(x + radius.tl, y);
+            ctx.lineTo(x + width - radius.tr, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius.tr);
+            ctx.lineTo(x + width, y + height - radius.br);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius.br, y + height);
+            ctx.lineTo(x + radius.bl, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius.bl);
+            ctx.lineTo(x, y + radius.tl);
+            ctx.quadraticCurveTo(x, y, x + radius.tl, y);
+            ctx.closePath();
+            if (fill) ctx.fill();
+            if (stroke) ctx.stroke();
+        }
+
+        function fitCanvasText(ctx, text, maxWidth) {
+            if (!text || text === '-') return text || '-';
+            if (ctx.measureText(text).width <= maxWidth) return text;
+            let truncated = text;
+            while (truncated.length > 3 && ctx.measureText(truncated + '...').width > maxWidth) {
+                truncated = truncated.slice(0, -1);
+            }
+            return truncated + '...';
+        }
+
+        function downloadPlanningReportImage(bookingList) {
+            const data = getPlanningTableData(bookingList);
+            if (!data || data.length === 0) {
+                showToast("⚠️ Kripya kam se kam ek booking select karein!");
                 openPlanningModal();
                 return;
             }
-            const msg = buildWhatsAppPlanningReport(Array.from(selectedBookings));
-            if (!msg) {
-                showToast("No booking details found");
-                return;
-            }
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(msg).catch(() => {});
-            }
-            const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
-            window.open(url, '_blank');
-            showToast(`📋 Planning message ready (${selectedBookings.size} bookings)`);
-            openPlanningModal();
+
+            // High-DPI 2x scale for ultra-crisp resolution
+            const scale = 2;
+            const cardMarginX = 20;
+            const cardMarginY = 20;
+            const cardWidth = 1100;
+            const paddingX = 18;
+            const tableWidth = cardWidth - (paddingX * 2); // 1064px
+
+            // Columns (Exact 6 headers):
+            // Recived on (150px), Customer Name (254px), Location (170px), Booking No. (210px), Containers (120px), Stuffing Date (160px)
+            const cols = [
+                { key: 'receivedOn', label: 'RECIVED ON', width: 150, align: 'center' },
+                { key: 'customerName', label: 'CUSTOMER NAME', width: 254, align: 'left' },
+                { key: 'location', label: 'LOCATION', width: 170, align: 'left' },
+                { key: 'bookingNo', label: 'BOOKING NO.', width: 210, align: 'left' },
+                { key: 'containers', label: 'CONTAINERS', width: 120, align: 'center' },
+                { key: 'stuffingDate', label: 'STUFFING DATE', width: 160, align: 'center' }
+            ];
+
+            const headerBannerHeight = 84;
+            const bannerSpacing = 16;
+            const tableHeaderHeight = 44;
+            const rowHeight = 46;
+            const tableBodyHeight = data.length * rowHeight;
+            const summaryHeight = 42;
+            const bottomBrandingHeight = 36;
+            const cardHeight = headerBannerHeight + bannerSpacing + tableHeaderHeight + tableBodyHeight + summaryHeight + bottomBrandingHeight;
+
+            const totalWidth = cardWidth + (cardMarginX * 2);
+            const totalHeight = cardHeight + (cardMarginY * 2);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = totalWidth * scale;
+            canvas.height = totalHeight * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.scale(scale, scale);
+
+            // Canvas Background (Clean subtle mesh gradient)
+            const bgGrad = ctx.createLinearGradient(0, 0, totalWidth, totalHeight);
+            bgGrad.addColorStop(0, '#f8fafc');
+            bgGrad.addColorStop(1, '#f1f5f9');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, totalWidth, totalHeight);
+
+            // Main Card Container with soft border and subtle shadow
+            const cardX = cardMarginX;
+            const cardY = cardMarginY;
+            const cardR = 14;
+
+            // Card Shadow
+            ctx.shadowColor = 'rgba(15, 23, 42, 0.08)';
+            ctx.shadowBlur = 18;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 6;
+
+            ctx.fillStyle = '#ffffff';
+            drawCanvasRoundRect(ctx, cardX, cardY, cardWidth, cardHeight, cardR, true, false);
+
+            // Reset shadow
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+
+            // Card Border
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.5;
+            drawCanvasRoundRect(ctx, cardX, cardY, cardWidth, cardHeight, cardR, false, true);
+
+            // 1. Header Banner (Deep Teal to Emerald gradient)
+            const bannerGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardWidth, cardY + headerBannerHeight);
+            bannerGrad.addColorStop(0, '#042f2e');
+            bannerGrad.addColorStop(0.5, '#0f766e');
+            bannerGrad.addColorStop(1, '#115e59');
+
+            ctx.fillStyle = bannerGrad;
+            drawCanvasRoundRect(ctx, cardX, cardY, cardWidth, headerBannerHeight, { tl: cardR, tr: cardR, br: 0, bl: 0 }, true, false);
+
+            // Top decorative accent line
+            ctx.fillStyle = '#2dd4bf';
+            ctx.fillRect(cardX, cardY, cardWidth, 3);
+
+            // App tag
+            ctx.font = 'bold 11px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#5eead4';
+            ctx.fillText('EXPORT BOOKING SYSTEM', cardX + 24, cardY + 28);
+
+            // Title
+            ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText('📋 PLANNING REPORT', cardX + 24, cardY + 54);
+
+            // Subtitle
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const dateStr = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true })}`;
+            ctx.font = '500 12px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#ccfbf1';
+            ctx.fillText(`Generated on: ${dateStr} • Operational Planning`, cardX + 24, cardY + 72);
+
+            // Calculate container size totals (20' and 40' sums)
+            let total20 = 0;
+            let total40 = 0;
+            data.forEach(row => {
+                const specs = extractContainerSpecs(row.containers || '1x40').items;
+                if (specs.length > 0) {
+                    specs.forEach(s => {
+                        if (s.size === 20) total20 += s.qty;
+                        else if (s.size === 40 || s.size === 45) total40 += s.qty;
+                    });
+                } else {
+                    total40 += 1;
+                }
+            });
+            const totalUnits = total20 + total40;
+
+            // Right-aligned Badges (Summary of Bookings & 20'/40' counts)
+            const badgeText = `📦 ${data.length} Bookings • ${total20}x20, ${total40}x40`;
+            ctx.font = 'bold 12.5px system-ui, -apple-system, sans-serif';
+            const badgeW1 = Math.max(160, ctx.measureText(badgeText).width + 24);
+            const badgeH = 30;
+            const badgeX1 = cardX + cardWidth - 24 - badgeW1;
+            const badgeY = cardY + 27;
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 1;
+            drawCanvasRoundRect(ctx, badgeX1, badgeY, badgeW1, badgeH, 15, true, true);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.fillText(badgeText, badgeX1 + (badgeW1 / 2), badgeY + 19);
+
+            // 2. Table Header (Slate 800)
+            const tableX = cardX + paddingX;
+            let currentY = cardY + headerBannerHeight + bannerSpacing;
+
+            ctx.fillStyle = '#1e293b';
+            drawCanvasRoundRect(ctx, tableX, currentY, tableWidth, tableHeaderHeight, { tl: 8, tr: 8, br: 0, bl: 0 }, true, false);
+
+            let colX = tableX;
+            ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#f8fafc';
+
+            cols.forEach(col => {
+                if (col.align === 'center') {
+                    ctx.textAlign = 'center';
+                    ctx.fillText(col.label, colX + (col.width / 2), currentY + 27);
+                } else {
+                    ctx.textAlign = 'left';
+                    ctx.fillText(col.label, colX + 12, currentY + 27);
+                }
+                colX += col.width;
+            });
+
+            currentY += tableHeaderHeight;
+
+            // 3. Table Rows
+            data.forEach((row, idx) => {
+                const isEven = idx % 2 === 0;
+                ctx.fillStyle = isEven ? '#ffffff' : '#f8fafc';
+                ctx.fillRect(tableX, currentY, tableWidth, rowHeight);
+
+                // Row bottom border
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(tableX, currentY + rowHeight);
+                ctx.lineTo(tableX + tableWidth, currentY + rowHeight);
+                ctx.stroke();
+
+                let cellX = tableX;
+
+                // Col 0: Recived on
+                ctx.font = '500 11.5px system-ui, -apple-system, sans-serif';
+                ctx.fillStyle = '#475569';
+                ctx.textAlign = 'center';
+                ctx.fillText(row.receivedOn || '-', cellX + (cols[0].width / 2), currentY + 28);
+                cellX += cols[0].width;
+
+                // Col 1: Customer Name
+                ctx.textAlign = 'left';
+                ctx.font = 'bold 12.5px system-ui, -apple-system, sans-serif';
+                ctx.fillStyle = '#0f172a';
+                const custText = fitCanvasText(ctx, row.customerName || '-', cols[1].width - 24);
+                ctx.fillText(custText, cellX + 12, currentY + 28);
+                cellX += cols[1].width;
+
+                // Col 2: Location
+                ctx.font = '500 12px system-ui, -apple-system, sans-serif';
+                ctx.fillStyle = '#334155';
+                const locText = fitCanvasText(ctx, row.location || '-', cols[2].width - 24);
+                ctx.fillText(locText, cellX + 12, currentY + 28);
+                cellX += cols[2].width;
+
+                // Col 3: Booking No.
+                ctx.font = 'bold 12.5px system-ui, -apple-system, sans-serif';
+                ctx.fillStyle = '#0f172a';
+                const bkgText = fitCanvasText(ctx, row.bookingNo || '-', cols[3].width - 24);
+                ctx.fillText(bkgText, cellX + 12, currentY + 28);
+                cellX += cols[3].width;
+
+                // Col 4: Containers (Pill Badge)
+                const cntStr = row.containers || '1x40';
+                ctx.font = 'bold 11.5px system-ui, -apple-system, sans-serif';
+                const pillW = Math.max(68, ctx.measureText(cntStr).width + 20);
+                const pillH = 24;
+                const pillX = cellX + (cols[4].width - pillW) / 2;
+                const pillY = currentY + (rowHeight - pillH) / 2;
+
+                ctx.fillStyle = '#ccfbf1';
+                ctx.strokeStyle = '#99f6e4';
+                ctx.lineWidth = 1;
+                drawCanvasRoundRect(ctx, pillX, pillY, pillW, pillH, 12, true, true);
+
+                ctx.fillStyle = '#0f766e';
+                ctx.textAlign = 'center';
+                ctx.fillText(cntStr, pillX + (pillW / 2), pillY + 16.5);
+                cellX += cols[4].width;
+
+                // Col 5: Stuffing Date
+                ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+                ctx.fillStyle = '#0f172a';
+                ctx.textAlign = 'center';
+                ctx.fillText(row.stuffingDate || '-', cellX + (cols[5].width / 2), currentY + 28);
+
+                currentY += rowHeight;
+            });
+
+            // 4. Table Summary Row
+            ctx.fillStyle = '#f1f5f9';
+            drawCanvasRoundRect(ctx, tableX, currentY, tableWidth, summaryHeight, { tl: 0, tr: 0, br: 8, bl: 8 }, true, false);
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(tableX, currentY);
+            ctx.lineTo(tableX + tableWidth, currentY);
+            ctx.stroke();
+
+            ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#334155';
+            ctx.textAlign = 'left';
+            ctx.fillText(`TOTAL BOOKINGS: ${data.length}`, tableX + 14, currentY + 26);
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#0f766e';
+            ctx.fillText(`TOTAL 20': ${total20}   |   TOTAL 40': ${total40}   (TOTAL UNITS: ${totalUnits})`, tableX + (tableWidth / 2), currentY + 26);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#0f766e';
+            ctx.fillText(`STATUS: PLANNING CONFIRMED`, tableX + tableWidth - 14, currentY + 26);
+
+            currentY += summaryHeight;
+
+            // 5. Bottom Branding
+            ctx.font = '500 10.5px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#94a3b8';
+            ctx.textAlign = 'center';
+            ctx.fillText('EXPORT BOOKING MANAGEMENT SYSTEM • PLANNING REPORT', cardX + (cardWidth / 2), currentY + 22);
+
+            // Direct Download as PNG
+            canvas.toBlob(blob => {
+                if (!blob) {
+                    showToast("Error generating report image");
+                    return;
+                }
+                const a = document.createElement('a');
+                const padStr = n => String(n).padStart(2, '0');
+                const fileDate = `${padStr(now.getDate())}-${padStr(now.getMonth() + 1)}-${now.getFullYear()}_${padStr(now.getHours())}${padStr(now.getMinutes())}`;
+                a.download = `Planning_Report_${fileDate}.png`;
+                a.href = URL.createObjectURL(blob);
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+
+                showToast(`📥 Planning Report Image Downloaded! (${data.length} Bookings)`);
+
+                // Also attempt clipboard copy for instant WhatsApp paste
+                if (navigator.clipboard && window.ClipboardItem) {
+                    navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+                        .then(() => showToast("📋 Image copied to clipboard too!"))
+                        .catch(() => {});
+                }
+            }, 'image/png');
         }
 
         // ==========================================

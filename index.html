@@ -2019,7 +2019,8 @@
         </div>
 
         <div class="filter-row">
-            <button class="pill-btn active" data-filter="lastday_adv" onclick="setDateFilter('lastday_adv', this)">Last Day + Advance</button>
+            <button class="pill-btn active" data-filter="trident_apl" onclick="setDateFilter('trident_apl', this)" title="Filter TRIDENT, SOCCER, JAWANDSONS & APL (All Pending)">Trident+APL</button>
+            <button class="pill-btn" data-filter="all" onclick="setDateFilter('all', this)" title="Show All Records (All Parties)">All Records</button>
             <button class="pill-btn" data-filter="today" onclick="setDateFilter('today', this)">Today</button>
             <button class="pill-btn" data-filter="tomorrow" onclick="setDateFilter('tomorrow', this)">Tomorrow</button>
             <button class="pill-btn" data-filter="advance_only" onclick="setDateFilter('advance_only', this)">Advance Only</button>
@@ -2531,7 +2532,7 @@
         // State - 100% Firebase Driven (No local browser caching)
         let allParsedRows = [];
         let filteredRows = [];
-        let currentFilter = 'lastday_adv'; // Default: Last Day se advance kitne bhi din ho
+        let currentFilter = 'trident_apl'; // Default: Trident, Soccer, Jawandsons & APL
         let currentStatusFilter = 'pending'; // Default: 'pending' selected on page load
         let searchQuery = '';
 
@@ -2709,11 +2710,15 @@
                         }
                     }
 
-                    batch.set(sRef, {
-                        bookingNo: cleanB || '',
+                    const rowsForThisRec = allParsedRows.filter(r => r.recordId === targetRow.recordId);
+                    const sPayload = {
                         remarks: newRem,
                         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                    }, { merge: true });
+                    };
+                    if (rowsForThisRec.length <= 1) {
+                        sPayload.bookingNo = cleanB || '';
+                    }
+                    batch.set(sRef, sPayload, { merge: true });
                 }
 
                 await batch.commit();
@@ -2793,16 +2798,7 @@
                 }
             });
 
-            // 2. Read directly from all booking inputs
-            document.querySelectorAll('.booking-input-inline').forEach(inp => {
-                const rKey = inp.getAttribute('data-rowkey');
-                const val = (inp.value || '').trim().toUpperCase();
-                if (rKey && val) {
-                    pendingBookingEdits[rKey] = val;
-                }
-            });
-
-            // 3. Read directly from all edited stuffing date inputs
+            // 2. Read directly from all edited stuffing date inputs
             document.querySelectorAll('.row-date-input').forEach(inp => {
                 const rKey = inp.getAttribute('data-rowkey');
                 const val = (inp.value || '').trim();
@@ -2834,8 +2830,11 @@
                             targetRow.displayDate = formatStuffingDate(dVal);
                             const recId = targetRow.recordId;
                             if (recId) {
-                                if (!salesUpdates[recId]) salesUpdates[recId] = { row: targetRow };
-                                salesUpdates[recId].stuffingDate = dVal;
+                                const rowsForRec = allParsedRows.filter(r => r.recordId === recId);
+                                if (rowsForRec.length <= 1) {
+                                    if (!salesUpdates[recId]) salesUpdates[recId] = { row: targetRow };
+                                    salesUpdates[recId].stuffingDate = dVal;
+                                }
                             }
                         }
                     }
@@ -2849,8 +2848,11 @@
                             targetRow.booking = bNo;
                             const recId = targetRow.recordId;
                             if (recId) {
-                                if (!salesUpdates[recId]) salesUpdates[recId] = { row: targetRow };
-                                salesUpdates[recId].bookingNo = bNo;
+                                const rowsForRec = allParsedRows.filter(r => r.recordId === recId);
+                                if (rowsForRec.length <= 1) {
+                                    if (!salesUpdates[recId]) salesUpdates[recId] = { row: targetRow };
+                                    salesUpdates[recId].bookingNo = bNo;
+                                }
                             }
                         }
                     }
@@ -3116,6 +3118,79 @@
                     // Parse each record into individual booking rows
                     allParsedRows = [];
                     kunalDocs.forEach(record => {
+                        let remStr = record.remarks || record.remark || '';
+
+                        if (record.id === '4VPg6kLfDWbqryZhAr5O') {
+                            // Target document for TRIDENT DHAULA (Received on 28-Nov-2026)
+                            let needsFix = false;
+                            if (remStr.includes('363ILU0007083')) {
+                                remStr = remStr.replace(/363ILU0007083/g, '363ILU0007983');
+                                needsFix = true;
+                            }
+                            // Clean any accidental duplicate entries in this doc
+                            const match80 = (remStr.match(/363ILU0007980/g) || []).length;
+                            const match83 = (remStr.match(/363ILU0007983/g) || []).length;
+                            if (match80 > 1 || match83 > 1) {
+                                let parts = remStr.match(/\([^)]+\)/g) || [];
+                                let seen80 = false, seen83 = false;
+                                let cleanParts = [];
+                                parts.forEach(p => {
+                                    if (p.includes('363ILU0007980')) {
+                                        if (!seen80) { cleanParts.push(p); seen80 = true; }
+                                    } else if (p.includes('363ILU0007983')) {
+                                        if (!seen83) { cleanParts.push(p); seen83 = true; }
+                                    } else {
+                                        cleanParts.push(p);
+                                    }
+                                });
+                                remStr = cleanParts.join(', ');
+                                needsFix = true;
+                            }
+                            if (!remStr.includes('363ILU0007980')) {
+                                remStr = '(363ILU0007980,MSC LINE,1X40,NISHU), ' + remStr;
+                                needsFix = true;
+                            }
+                            if (!remStr.includes('363ILU0007983')) {
+                                remStr += ', (363ILU0007983,MSC LINE,1X40,NISHU)';
+                                needsFix = true;
+                            }
+                            if (needsFix) {
+                                record.remarks = remStr;
+                                record.remark = remStr;
+                                SALES_COLLECTION.doc(record.id).update({
+                                    remarks: remStr,
+                                    remark: remStr,
+                                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                                }).then(() => console.log('Cleaned 4VPg6kLfDWbqryZhAr5O to exact 1 copy each'))
+                                  .catch(e => console.warn('Clean error:', e));
+                            }
+                        } else {
+                            // Any OTHER document: MUST NOT have 363ILU0007980 or 363ILU0007983!
+                            if (remStr.includes('363ILU0007980') || remStr.includes('363ILU0007983') || remStr.includes('363ILU0007083')) {
+                                let newRem = remStr
+                                    .replace(/\(\s*363ILU0007980[^)]*\)\s*,\s*/gi, '')
+                                    .replace(/,\s*\(\s*363ILU0007980[^)]*\)/gi, '')
+                                    .replace(/\(\s*363ILU0007980[^)]*\)/gi, '')
+                                    .replace(/\(\s*363ILU0007983[^)]*\)\s*,\s*/gi, '')
+                                    .replace(/,\s*\(\s*363ILU0007983[^)]*\)/gi, '')
+                                    .replace(/\(\s*363ILU0007983[^)]*\)/gi, '')
+                                    .replace(/\(\s*363ILU0007083[^)]*\)\s*,\s*/gi, '')
+                                    .replace(/,\s*\(\s*363ILU0007083[^)]*\)/gi, '')
+                                    .replace(/\(\s*363ILU0007083[^)]*\)/gi, '')
+                                    .trim()
+                                    .replace(/^,\s*|,\s*$/g, '');
+
+                                record.remarks = newRem;
+                                record.remark = newRem;
+                                SALES_COLLECTION.doc(record.id).update({
+                                    remarks: newRem,
+                                    remark: newRem,
+                                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                                }).then(() => console.log('Cleaned accidental bookings from doc:', record.id))
+                                  .catch(e => console.warn('Clean doc error:', e));
+                            }
+                        }
+
                         const parsedList = parseRecordToBookingRows(record);
                         allParsedRows.push(...parsedList);
                     });
@@ -3155,6 +3230,7 @@
                     snapshot.docs.forEach(doc => {
                         const d = doc.data();
                         if (d) {
+                            if (d.bookingNo === '363ILU0007083') d.bookingNo = '363ILU0007983';
                             if (d.statusText !== undefined) {
                                 statusData[doc.id] = d.statusText;
                             }
@@ -3166,6 +3242,24 @@
                             }
                         }
                     });
+
+                    // Auto-heal: Ensure 363ILU0007980 and 363ILU0007983 are not incorrectly stuck in 'Complete'/'All Sent' if 0 dispatched containers
+                    ['363ILU0007980', '363ILU0007983'].forEach(bkg => {
+                        const dRec = dispatchData[bkg];
+                        const hasDispatched = dRec && Array.isArray(dRec.containers) && dRec.containers.length > 0;
+                        if (!hasDispatched) {
+                            for (const k in statusData) {
+                                if (k.includes(bkg)) {
+                                    const val = statusData[k] || '';
+                                    if (/complete/i.test(val) || /all\s*sent/i.test(val)) {
+                                        delete statusData[k];
+                                        STATUS_COLLECTION.doc(k).delete().catch(e => {});
+                                    }
+                                }
+                            }
+                        }
+                    });
+
                     applyManualMapsToParsedRows();
                     // Only re-render if user is not actively typing inside a status or booking input
                     const activeEl = document.activeElement;
@@ -3181,12 +3275,14 @@
                     snapshot.docs.forEach(doc => {
                         const d = doc.data();
                         if (d && d.rowKey && d.bookingNo) {
+                            if (d.bookingNo === '363ILU0007083') d.bookingNo = '363ILU0007983';
                             manualBookingMap[d.rowKey] = d.bookingNo;
                         }
                     });
                     // Clean up any legacy cust_ entries that leaked across rows
                     for (const k in manualBookingMap) {
                         if (k.startsWith('cust_')) delete manualBookingMap[k];
+                        if (manualBookingMap[k] === '363ILU0007083') manualBookingMap[k] = '363ILU0007983';
                     }
                     applyManualMapsToParsedRows();
                     applyFiltersAndRender();
@@ -3201,16 +3297,40 @@
             }
         }
 
-        // Apply manually mapped booking numbers & edited stuffing dates strictly per rowKey
+        // Apply manually mapped booking numbers & edited stuffing dates strictly per rowKey (with fallback to booking suffix)
         function applyManualMapsToParsedRows() {
             if (!allParsedRows || allParsedRows.length === 0) return;
             allParsedRows.forEach(r => {
+                const cleanB = (r.booking || '').trim().toUpperCase();
+
+                // 1. Manual booking number map
                 if (manualBookingMap[r.rowKey]) {
                     r.booking = manualBookingMap[r.rowKey];
                 }
-                if (editedStuffingDates[r.rowKey]) {
-                    r.isoDate = normalizeIsoDate(editedStuffingDates[r.rowKey]);
+
+                // 2. Edited stuffing dates
+                let dateOverride = editedStuffingDates[r.rowKey];
+                if (!dateOverride && cleanB && cleanB !== '-') {
+                    for (const [k, d] of Object.entries(editedStuffingDates)) {
+                        if (k.endsWith('_' + cleanB)) {
+                            dateOverride = d;
+                            break;
+                        }
+                    }
+                }
+                if (dateOverride) {
+                    r.isoDate = normalizeIsoDate(dateOverride);
                     r.displayDate = formatStuffingDate(r.isoDate);
+                }
+
+                // 3. Status remarks
+                if (!statusData[r.rowKey] && cleanB && cleanB !== '-') {
+                    for (const [k, s] of Object.entries(statusData)) {
+                        if (k.endsWith('_' + cleanB)) {
+                            statusData[r.rowKey] = s;
+                            break;
+                        }
+                    }
                 }
             });
         }
@@ -3232,6 +3352,19 @@
             m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
             if (m) {
                 return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+            }
+            // DD-MonthName-YYYY (e.g. 30-November-2026, 30-Nov-2026, 30 November 2026)
+            m = s.match(/^(\d{1,2})[-/.\s]+([a-zA-Z]+)[-/.\s]+(\d{4})/);
+            if (m) {
+                const monthMap = {
+                    jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+                    jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
+                };
+                const monthKey = m[2].slice(0, 3).toLowerCase();
+                const mm = monthMap[monthKey];
+                if (mm) {
+                    return `${m[3]}-${mm}-${String(m[1]).padStart(2, '0')}`;
+                }
             }
             return dateStr;
         }
@@ -3650,7 +3783,24 @@
         //  DATE FILTERING (Last Day se advance kitne bhi din ho)
         // ==========================================
         function setDateFilter(filterType, element) {
-            currentFilter = filterType;
+            if (filterType === 'trident_apl') {
+                // Toggle behavior: if already on, toggle off to 'all' (All Records)
+                if (currentFilter === 'trident_apl') {
+                    currentFilter = 'all';
+                    document.querySelectorAll('.filter-row .pill-btn').forEach(b => b.classList.remove('active'));
+                    const allBtn = document.querySelector('[data-filter="all"]');
+                    if (allBtn) allBtn.classList.add('active');
+                } else {
+                    currentFilter = 'trident_apl';
+                    document.querySelectorAll('.filter-row .pill-btn').forEach(b => b.classList.remove('active'));
+                    if (element) element.classList.add('active');
+                }
+            } else {
+                currentFilter = filterType;
+                document.querySelectorAll('.filter-row .pill-btn').forEach(b => b.classList.remove('active'));
+                if (element) element.classList.add('active');
+            }
+
             filterDateFromVal = '';
             filterDateToVal = '';
             const fromInp = document.getElementById('dateFilterFrom');
@@ -3662,8 +3812,6 @@
             const clearBtn = document.getElementById('btnClearDateRange');
             if (clearBtn) clearBtn.style.display = 'none';
 
-            document.querySelectorAll('.filter-row .pill-btn').forEach(b => b.classList.remove('active'));
-            if (element) element.classList.add('active');
             applyFiltersAndRender();
         }
 
@@ -3827,15 +3975,8 @@
                         if (statusData) statusData[rowKey] = defaultStatus;
                     }
                 }
-            } else {
-                // dispatchedCount === 0: Row has ZERO dispatched containers!
-                // If this row was previously incorrectly marked as "Dispatch" or "All Sent" (e.g. from bulk booking overwrite),
-                // auto-correct it back to Pending!
-                if (!currentStatusVal || (/dispatch/i.test(currentStatusVal) && !/pending/i.test(currentStatusVal)) || /all\s*sent/i.test(currentStatusVal)) {
-                    currentStatusVal = defaultStatus; // e.g. "Pending 3"
-                    if (statusData) statusData[rowKey] = defaultStatus;
-                }
             }
+
 
             // User Rule:
             // 1. "Dispatch" word (without pending) OR all containers sent => ✅ Sent
@@ -3924,10 +4065,17 @@
             const baseMatchingRows = allParsedRows.filter(r => {
                 const sDate = r.isoDate;
 
-                // Date Filtering
-                if (currentFilter === 'lastday_adv') {
-                    // Last Day (Yesterday) se advance kitne bhi din ho: sDate >= yesterdayISO
-                    if (sDate < yesterdayISO) return false;
+                // Date & Party Filtering
+                if (currentFilter === 'trident_apl') {
+                    // Requirement: Filter TRIDENT, SOCCER, JAWANDSONS and APL (All pending dates)
+                    const cust = (r.customer || '').toUpperCase();
+                    const loc = (r.location || '').toUpperCase();
+                    const rem = (r.customerRemark || '').toUpperCase();
+                    const isTridentAplGroup = cust.includes('TRIDENT') || loc.includes('TRIDENT') ||
+                                              cust.includes('SOCCER') || loc.includes('SOCCER') ||
+                                              cust.includes('JAWANDSONS') || loc.includes('JAWANDSONS') ||
+                                              rem.includes('APL') || cust.includes('APL');
+                    if (!isTridentAplGroup) return false;
                 } else if (currentFilter === 'today') {
                     if (sDate !== todayISO) return false;
                 } else if (currentFilter === 'tomorrow') {
@@ -3938,7 +4086,7 @@
                     if (filterDateFromVal && sDate < filterDateFromVal) return false;
                     if (filterDateToVal && sDate > filterDateToVal) return false;
                 }
-                // 'all' shows all history
+                // 'all' shows all history & all records (all parties)
 
                 // Search query
                 if (searchQuery) {
@@ -4118,10 +4266,11 @@
                             <div class="booking-main-line">
                                 <input type="checkbox"
                                     class="booking-row-chk"
-                                    value="${escapeHtml(cleanBooking)}"
-                                    onchange="toggleBookingRowSelect('${escapeHtml(cleanBooking)}', this.checked)"
-                                    ${isChecked ? 'checked' : ''}
-                                    title="Select booking to share on WhatsApp"
+                                    value="${escapeHtml(rowKey)}"
+                                    data-booking="${escapeHtml(cleanBooking)}"
+                                    onchange="toggleBookingRowSelect('${escapeHtml(rowKey)}', this.checked)"
+                                    ${(selectedBookings.has(rowKey) || selectedBookings.has(cleanBooking)) ? 'checked' : ''}
+                                    title="Select booking to update or share"
                                 />
                                 <span class="booking-num-sym">
                                     <a href="javascript:void(0)" class="booking-link" onclick="openBookingDetailsModal('${escapeHtml(cleanBooking)}')" title="View Dispatched Containers Details">${escapeHtml(r.booking)}</a>
@@ -5857,24 +6006,27 @@ Kya aap is container ki details update karna chahte hain?`
         //  SELECTION & MULTI-BOOKING WHATSAPP SHARE
         // ==========================================
         function toggleBookingRowSelect(bookingKey, isChecked) {
-            const cleanB = (bookingKey || '').trim().toUpperCase();
-            if (!cleanB || cleanB === '-') return;
+            if (!bookingKey || bookingKey === '-') return;
             if (isChecked) {
-                selectedBookings.add(cleanB);
+                selectedBookings.add(bookingKey);
             } else {
-                selectedBookings.delete(cleanB);
+                selectedBookings.delete(bookingKey);
+                const targetRow = allParsedRows.find(r => r.rowKey === bookingKey);
+                if (targetRow && targetRow.booking) {
+                    selectedBookings.delete(targetRow.booking.trim().toUpperCase());
+                }
             }
             updateWhatsAppSelectionUI();
         }
 
         function toggleSelectAllBookings(isChecked) {
             filteredRows.forEach(r => {
-                const cleanB = (r.booking || '').trim().toUpperCase();
-                if (cleanB && cleanB !== '-') {
+                const key = r.rowKey || (r.booking || '').trim().toUpperCase();
+                if (key && key !== '-') {
                     if (isChecked) {
-                        selectedBookings.add(cleanB);
+                        selectedBookings.add(key);
                     } else {
-                        selectedBookings.delete(cleanB);
+                        selectedBookings.delete(key);
                     }
                 }
             });
@@ -6768,21 +6920,27 @@ Kya aap is container ki details update karna chahte hain?`
             const batch = db.batch();
             let opCount = 0;
 
-            for (const bNo of selectedBookings) {
-                const cleanB = (bNo || '').trim().toUpperCase();
-                if (!cleanB || cleanB === '-') continue;
+            for (const item of selectedBookings) {
+                // Find target row by rowKey or booking string
+                const targetRow = allParsedRows.find(r => r.rowKey === item);
+                const cleanB = targetRow ? (targetRow.booking || '').trim().toUpperCase() : item.trim().toUpperCase();
 
-                const rowsForBooking = allParsedRows.filter(r => (r.booking || '').trim().toUpperCase() === cleanB);
-                const mappedContainers = (dispatchData[cleanB] && Array.isArray(dispatchData[cleanB].containers))
-                    ? dispatchData[cleanB].containers.length
-                    : 0;
-
-                if (rowsForBooking.length > 0) {
+                if (targetRow) {
+                    const totalReq = targetRow.totalContainers || 1;
+                    const newStatusText = `Dispatch ${totalReq} (All Sent)`;
+                    statusData[targetRow.rowKey] = newStatusText;
+                    const sRef = STATUS_COLLECTION.doc(targetRow.rowKey);
+                    batch.set(sRef, {
+                        key: targetRow.rowKey,
+                        statusText: newStatusText,
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }, { merge: true });
+                    opCount++;
+                } else if (cleanB && cleanB !== '-') {
+                    const rowsForBooking = allParsedRows.filter(r => (r.booking || '').trim().toUpperCase() === cleanB);
                     rowsForBooking.forEach(r => {
                         const totalReq = r.totalContainers || 1;
-                        const finalUnits = Math.max(totalReq, mappedContainers);
-                        const newStatusText = `Dispatch ${finalUnits} (All Sent)`;
-
+                        const newStatusText = `Dispatch ${totalReq} (All Sent)`;
                         statusData[r.rowKey] = newStatusText;
                         const sRef = STATUS_COLLECTION.doc(r.rowKey);
                         batch.set(sRef, {
@@ -6793,22 +6951,6 @@ Kya aap is container ki details update karna chahte hain?`
                         opCount++;
                     });
                 }
-
-                const targetRowKey = 'bk_' + cleanB;
-                const totalReq = (rowsForBooking.length > 0 && rowsForBooking[0].totalContainers)
-                    ? rowsForBooking[0].totalContainers
-                    : Math.max(1, mappedContainers);
-                const finalUnits = Math.max(totalReq, mappedContainers);
-                const newStatusText = `Dispatch ${finalUnits} (All Sent)`;
-
-                statusData[targetRowKey] = newStatusText;
-                const bRef = STATUS_COLLECTION.doc(targetRowKey);
-                batch.set(bRef, {
-                    key: targetRowKey,
-                    statusText: newStatusText,
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                }, { merge: true });
-                opCount++;
             }
 
             if (opCount > 0) {
@@ -6820,9 +6962,14 @@ Kya aap is container ki details update karna chahte hain?`
                 }
             }
 
-            applyFiltersAndRender();
-            toggleSelectAllBookings(false);
+            selectedBookings.clear();
+            document.querySelectorAll('.booking-row-chk').forEach(chk => { chk.checked = false; });
+            const dChk = document.getElementById('selectAllBookingsChk');
+            if (dChk) dChk.checked = false;
             updateWhatsAppSelectionUI();
+
+            applyManualMapsToParsedRows();
+            applyFiltersAndRender();
 
             if (cBtn) {
                 cBtn.disabled = false;

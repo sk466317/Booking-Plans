@@ -3009,63 +3009,82 @@
         // ==========================================
         //  RESET / CLEAR ALL OLD MAPPINGS (FIREBASE OPTION A)
         // ==========================================
-        async function clearAllOldMappingDataFirebase(skipConfirm = false) {
-            if (!skipConfirm) {
-                const confirmed = confirm("⚠️ KYA AAP SURE HAIN?\n\nFirebase se saara puraana mapping data (Container dispatches & Manual bookings) permanently DELETE ho jaayega aur sabhi rows fresh Pending ho jaayengi.");
-                if (!confirmed) return;
+        async function clearAllOldMappingDataFirebase() {
+            // Requirement: Reset mapping data ONLY for user-selected bookings
+            const selectedList = Array.from(selectedBookings).filter(b => b && b !== '-');
+
+            if (selectedList.length === 0) {
+                alert("⚠️ Kripya pehle table me se wo Booking No select karein (checkbox ☑️ tick karein) jiska mapping data delete karna hai!\n\nAap upar table header ke checkbox se multiple bookings bhi select kar sakte hain.");
+                return;
             }
 
+            const count = selectedList.length;
+            const confirmMsg = `⚠️ KYA AAP SURE HAIN?\n\nChuni gayi ${count} booking(s):\n${selectedList.join(', ')}\n\nka dispatch mapping data aur status Firebase se permanently DELETE ho jayega aur wo fresh Pending ho jayengi?`;
+            if (!confirm(confirmMsg)) return;
+
             const syncStatus = document.getElementById('syncStatus');
-            if (syncStatus) syncStatus.textContent = 'Deleting mappings...';
+            if (syncStatus) syncStatus.textContent = 'Deleting selected mappings...';
 
             try {
-                // 1. Delete all docs in DISPATCH_COLLECTION
-                const dispSnap = await DISPATCH_COLLECTION.get();
-                let dispDeleted = 0;
-                if (!dispSnap.empty) {
-                    const batch1 = db.batch();
-                    dispSnap.docs.forEach(doc => {
-                        batch1.delete(doc.ref);
-                        dispDeleted++;
+                const batch = db.batch();
+                let opCount = 0;
+
+                for (const bNo of selectedList) {
+                    const cleanB = bNo.trim().toUpperCase();
+
+                    // 1. Delete DISPATCH_COLLECTION doc for this booking
+                    const dispRef = DISPATCH_COLLECTION.doc(cleanB);
+                    batch.delete(dispRef);
+                    delete dispatchData[cleanB];
+                    opCount++;
+
+                    // 2. Delete MANUAL_MAP_COLLECTION and reset STATUS_COLLECTION for each row of this booking
+                    const matchingRows = allParsedRows.filter(r => (r.booking || '').trim().toUpperCase() === cleanB);
+                    matchingRows.forEach(r => {
+                        const mapDocId = r.rowKey.replace(/[^a-zA-Z0-9_-]/g, '_');
+                        batch.delete(MANUAL_MAP_COLLECTION.doc(mapDocId));
+                        delete manualBookingMap[r.rowKey];
+
+                        // Reset status remark to fresh Pending
+                        const defaultReq = r.totalContainers || 1;
+                        const pendingStatus = `Pending ${defaultReq}`;
+                        statusData[r.rowKey] = pendingStatus;
+                        batch.set(STATUS_COLLECTION.doc(r.rowKey), {
+                            key: r.rowKey,
+                            statusText: pendingStatus,
+                            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                        }, { merge: true });
+                        opCount++;
                     });
-                    await batch1.commit();
+
+                    // Clear booking-level status doc
+                    const bkKey = 'bk_' + cleanB;
+                    delete statusData[bkKey];
+                    batch.delete(STATUS_COLLECTION.doc(bkKey));
+                    opCount++;
                 }
 
-                // 2. Delete all docs in MANUAL_MAP_COLLECTION
-                const mapSnap = await MANUAL_MAP_COLLECTION.get();
-                let mapDeleted = 0;
-                if (!mapSnap.empty) {
-                    const batch2 = db.batch();
-                    mapSnap.docs.forEach(doc => {
-                        batch2.delete(doc.ref);
-                        mapDeleted++;
-                    });
-                    await batch2.commit();
+                if (opCount > 0) {
+                    await batch.commit();
                 }
 
-                // 3. Clear memory variables
-                dispatchData = {};
-                manualBookingMap = {};
+                // Clear selection
+                selectedBookings.clear();
+                updateWhatsAppSelectionUI();
 
-                // 4. Clean local storage completely
-                try { localStorage.clear(); } catch(e) {}
-
-                // 5. Re-parse and update rows
+                // Re-calculate & Re-render views
                 applyManualMapsToParsedRows();
                 applyFiltersAndRender();
 
-                const msg = `✅ Purana mapping data Firebase se successfully delete ho gaya! (${dispDeleted} Dispatches, ${mapDeleted} Manual Maps removed).`;
+                if (syncStatus) syncStatus.textContent = 'Live Synced';
+                const msg = `✅ Chuni gayi ${count} booking(s) ka mapping data successfully delete ho gaya aur status fresh Pending ho gaya!`;
                 console.log(msg);
                 showToast(msg);
-                if (!skipConfirm) alert(msg);
-                return { success: true, dispDeleted, mapDeleted };
+                alert(msg);
             } catch (err) {
                 console.error("Error clearing mapping data:", err);
                 showToast("❌ Delete failed: " + err.message);
-                if (!skipConfirm) alert("Delete failed: " + err.message);
-                return { success: false, error: err.message };
-            } finally {
-                if (syncStatus) syncStatus.textContent = 'Live Synced';
+                alert("Delete failed: " + err.message);
             }
         }
 
@@ -3708,10 +3727,18 @@
 
             for (const b in rowsByBooking) {
                 const rows = rowsByBooking[b];
+                // FIFO FIX: Sort rows by Stuffing Date (isoDate) ASCENDING (oldest date first)
+                rows.sort((r1, r2) => {
+                    const d1 = r1.isoDate || '9999-99-99';
+                    const d2 = r2.isoDate || '9999-99-99';
+                    if (d1 !== d2) return d1.localeCompare(d2);
+                    return (r1.rowKey || '').localeCompare(r2.rowKey || '');
+                });
+
                 const dRecord = dispatchData[b];
                 const containers = (dRecord && Array.isArray(dRecord.containers)) ? dRecord.containers : [];
                 
-                // Allocate containers strictly up to totalContainers needed by each row
+                // Allocate containers strictly up to totalContainers needed by each row in chronological order
                 let ptr = 0;
                 rows.forEach(r => {
                     const req = r.totalContainers || 1;
@@ -3799,6 +3826,14 @@
                         currentStatusVal = defaultStatus;
                         if (statusData) statusData[rowKey] = defaultStatus;
                     }
+                }
+            } else {
+                // dispatchedCount === 0: Row has ZERO dispatched containers!
+                // If this row was previously incorrectly marked as "Dispatch" or "All Sent" (e.g. from bulk booking overwrite),
+                // auto-correct it back to Pending!
+                if (!currentStatusVal || (/dispatch/i.test(currentStatusVal) && !/pending/i.test(currentStatusVal)) || /all\s*sent/i.test(currentStatusVal)) {
+                    currentStatusVal = defaultStatus; // e.g. "Pending 3"
+                    if (statusData) statusData[rowKey] = defaultStatus;
                 }
             }
 
@@ -5293,6 +5328,14 @@
                 const rowsForBooking = allParsedRows.filter(r => (r.booking || '').trim().toUpperCase() === bNo);
                 const totalContainersForBooking = byBooking[bNo].length;
 
+                // FIFO FIX: Sort rows by Stuffing Date (isoDate) ASCENDING: oldest date first
+                rowsForBooking.sort((r1, r2) => {
+                    const d1 = r1.isoDate || '9999-99-99';
+                    const d2 = r2.isoDate || '9999-99-99';
+                    if (d1 !== d2) return d1.localeCompare(d2);
+                    return (r1.rowKey || '').localeCompare(r2.rowKey || '');
+                });
+
                 if (rowsForBooking.length > 0) {
                     let remainingContainers = totalContainersForBooking;
                     rowsForBooking.forEach(r => {
@@ -5300,20 +5343,21 @@
                         const thisRowContainers = Math.min(remainingContainers, req);
                         remainingContainers = Math.max(0, remainingContainers - thisRowContainers);
 
-                        if (!statusUpdates[r.rowKey]) {
-                            const newStatusText = (thisRowContainers >= req && thisRowContainers > 0)
-                                ? `Dispatch ${thisRowContainers} (All Sent)`
-                                : (thisRowContainers > 0
-                                    ? `Dispatch ${thisRowContainers} | Pending ${req - thisRowContainers}`
-                                    : `Pending ${req}`);
-                            statusUpdates[r.rowKey] = newStatusText;
-                        }
+                        const newStatusText = (thisRowContainers >= req && thisRowContainers > 0)
+                            ? `Dispatch ${thisRowContainers} (All Sent)`
+                            : (thisRowContainers > 0
+                                ? `Dispatch ${thisRowContainers} | Pending ${req - thisRowContainers}`
+                                : `Pending ${req}`);
+                        statusUpdates[r.rowKey] = newStatusText;
                     });
                 }
                 const targetRowKey = 'bk_' + bNo;
-                if (!statusUpdates[targetRowKey]) {
-                    statusUpdates[targetRowKey] = `Dispatch ${totalContainersForBooking} (All Sent)`;
-                }
+                const totalBookingReq = rowsForBooking.reduce((sum, r) => sum + (r.totalContainers || 1), 0);
+                statusUpdates[targetRowKey] = (totalContainersForBooking >= totalBookingReq && totalBookingReq > 0)
+                    ? `Dispatch ${totalContainersForBooking} (All Sent)`
+                    : (totalContainersForBooking > 0
+                        ? `Dispatch ${totalContainersForBooking} | Pending ${Math.max(0, totalBookingReq - totalContainersForBooking)}`
+                        : `Pending ${totalBookingReq}`);
 
                 // Determine customer from byBooking, parsed party name, or existing
                 const existingCust = dispatchData[bNo] ? dispatchData[bNo].customer : '';
@@ -5397,17 +5441,22 @@
             const cleanB = (bookingNo || '').trim().toUpperCase();
             activeBookingForModal = cleanB;
 
-            const bRow = allParsedRows.find(r => (r.booking || '').trim().toUpperCase() === cleanB);
+            const matchingRows = allParsedRows.filter(r => (r.booking || '').trim().toUpperCase() === cleanB);
+            const bRow = matchingRows.length > 0 ? matchingRows[0] : null;
             const dRecord = dispatchData[cleanB];
             const containers = (dRecord && Array.isArray(dRecord.containers)) ? dRecord.containers : [];
 
-            const totalRequired = bRow ? (bRow.totalContainers || 1) : Math.max(1, containers.length);
+            // Total required across all planned rows of this booking
+            const totalRequired = matchingRows.length > 0
+                ? matchingRows.reduce((sum, r) => sum + (r.totalContainers || 1), 0)
+                : (bRow ? (bRow.totalContainers || 1) : Math.max(1, containers.length));
             const dispatchedCount = containers.length;
             const pendingCount = Math.max(0, totalRequired - dispatchedCount);
-            const isAllSent = dispatchedCount >= totalRequired;
+            const isAllSent = dispatchedCount >= totalRequired && totalRequired > 0;
 
             document.getElementById('detModalBookingTitle').textContent = `Booking: ${cleanB} ${bRow ? '(' + bRow.line + ')' : ''}`;
-            document.getElementById('detModalSubtitle').textContent = bRow ? `${bRow.customer} • ${bRow.location} (Planned: ${bRow.cnt})` : 'Dispatched Containers Details';
+            const dateCountText = matchingRows.length > 1 ? ` (${matchingRows.length} Planned Dates, Total: ${totalRequired} Units)` : (bRow ? ` (Planned: ${bRow.cnt})` : '');
+            document.getElementById('detModalSubtitle').textContent = bRow ? `${bRow.customer} • ${bRow.location}${dateCountText}` : 'Dispatched Containers Details';
 
             document.getElementById('detModalStatusCount').textContent = `Dispatch ${dispatchedCount} | Pending ${pendingCount}`;
             document.getElementById('detModalAllSentBadge').innerHTML = isAllSent
@@ -5675,32 +5724,56 @@ Kya aap is container ki details update karna chahte hain?`
 
             await setProgress(75, 'Updating Status & Remarks...');
 
-            // Status string calculation
-            const newStatusText = currentContainers.length >= totalRequired
-                ? `Dispatch ${currentContainers.length} (All Sent)`
-                : `Dispatch ${currentContainers.length} | Pending ${totalRequired - currentContainers.length}`;
-
+            // FIFO Sequential Allocation for rows of this booking:
             const rowsForBooking = allParsedRows.filter(r => (r.booking || '').trim().toUpperCase() === cleanB);
+            // Sort by Stuffing Date (isoDate) ASCENDING: oldest date first
+            rowsForBooking.sort((r1, r2) => {
+                const d1 = r1.isoDate || '9999-99-99';
+                const d2 = r2.isoDate || '9999-99-99';
+                if (d1 !== d2) return d1.localeCompare(d2);
+                return (r1.rowKey || '').localeCompare(r2.rowKey || '');
+            });
+
             const statusBatch = db.batch();
+            let remainingCnts = currentContainers.length;
 
             if (rowsForBooking.length > 0) {
                 rowsForBooking.forEach(r => {
-                    statusData[r.rowKey] = newStatusText;
+                    const req = r.totalContainers || 1;
+                    const thisRowAllocated = Math.min(remainingCnts, req);
+                    remainingCnts = Math.max(0, remainingCnts - thisRowAllocated);
+
+                    let thisRowStatus = '';
+                    if (thisRowAllocated >= req && req > 0) {
+                        thisRowStatus = `Dispatch ${thisRowAllocated} (All Sent)`;
+                    } else if (thisRowAllocated > 0) {
+                        thisRowStatus = `Dispatch ${thisRowAllocated} | Pending ${req - thisRowAllocated}`;
+                    } else {
+                        thisRowStatus = `Pending ${req}`;
+                    }
+
+                    statusData[r.rowKey] = thisRowStatus;
                     const sRef = STATUS_COLLECTION.doc(r.rowKey);
                     statusBatch.set(sRef, {
                         key: r.rowKey,
-                        statusText: newStatusText,
+                        statusText: thisRowStatus,
                         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                     }, { merge: true });
                 });
             }
 
             const targetRowKey = 'bk_' + cleanB;
-            statusData[targetRowKey] = newStatusText;
+            const totalBookingReq = rowsForBooking.reduce((sum, r) => sum + (r.totalContainers || 1), 0);
+            const overallStatus = (currentContainers.length >= totalBookingReq && totalBookingReq > 0)
+                ? `Dispatch ${currentContainers.length} (All Sent)`
+                : (currentContainers.length > 0
+                    ? `Dispatch ${currentContainers.length} | Pending ${Math.max(0, totalBookingReq - currentContainers.length)}`
+                    : `Pending ${totalBookingReq}`);
+            statusData[targetRowKey] = overallStatus;
             const bRef = STATUS_COLLECTION.doc(targetRowKey);
             statusBatch.set(bRef, {
                 key: targetRowKey,
-                statusText: newStatusText,
+                statusText: overallStatus,
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
 
